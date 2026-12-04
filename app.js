@@ -617,6 +617,7 @@ async function openPublicProfile(providerId) {
         return;
     }
     currentProvider = p;
+    const { data: favoriteEntry } = user ? await db.from("favorites").select("provider_id").eq("user_id", user.id).eq("provider_id", p.id).maybeSingle() : { data: null };
 
     const [servicesRes, galleryRes, reviewsRes] = await Promise.all([
         db.from("services").select("*").eq("provider_id", p.id).order("created_at"),
@@ -680,6 +681,7 @@ async function openPublicProfile(providerId) {
         <div class="card"><h3 style="margin-bottom:6px;">Réalisations</h3>${galleryHtml}</div>
         <div class="card"><h3 style="margin-bottom:6px;">Avis</h3>${reviewsHtml}</div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+            <button class="btn-secondary full" onclick="toggleFavoriteProvider(&quot;${p.id}&quot;)">${favoriteEntry ? "♥ Retirer des favoris" : "♡ Ajouter aux favoris"}</button>
             <button class="btn-primary full" onclick="startRequest('${p.id}')">Demander un service</button>
             <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="tel:${normalizePhone(p.phone)}">Appeler</a>
             <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="https://wa.me/226${phoneDigits}" target="_blank" rel="noopener">WhatsApp</a>
@@ -1931,6 +1933,19 @@ async function markSupportMessageRead(id) {
     if (error) return toast("Mise à jour impossible : " + error.message);
     toast("Message marqué comme traité.");
     await loadSupportMessages();
+}
+
+
+async function toggleFavoriteProvider(providerId) {
+    if (!user) { toast("Connectez-vous pour enregistrer vos favoris."); return showPage("login"); }
+    const { data: existing, error: readError } = await db.from("favorites").select("provider_id").eq("user_id", user.id).eq("provider_id", providerId).maybeSingle();
+    if (readError) return toast("Impossible de vérifier ce favori.");
+    const result = existing
+        ? await db.from("favorites").delete().eq("user_id", user.id).eq("provider_id", providerId)
+        : await db.from("favorites").insert({ user_id: user.id, provider_id: providerId });
+    if (result.error) return toast("Modification impossible : " + result.error.message);
+    toast(existing ? "Prestataire retiré des favoris." : "Prestataire ajouté aux favoris.");
+    await openPublicProfile(providerId);
 }
 
 /* ========== START ========== */
