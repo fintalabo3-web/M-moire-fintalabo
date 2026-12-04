@@ -1633,10 +1633,11 @@ async function displayAdminDashboard() {
         listBox.innerHTML = `<div class="empty-state"><p>Accès réservé</p></div>`;
         return;
     }    listBox.innerHTML = "";
-    const [usersRes, providersRes, requestsRes] = await Promise.all([
+    const [usersRes, providersRes, requestsRes, visitsRes] = await Promise.all([
         db.from("users").select("id,role,suspended,is_moderator"),
         db.from("providers").select("id"),
-        db.from("requests").select("id,status,is_sos")
+        db.from("requests").select("id,status,is_sos"),
+        db.from("site_visits").select("id", { count: "exact", head: true })
     ]);
     const users = usersRes.data || [];
     const requests = requestsRes.data || [];
@@ -1646,7 +1647,8 @@ async function displayAdminDashboard() {
         <div class="stat-card"><div class="number">${requests.length}</div><div class="label">Demandes</div></div>
         <div class="stat-card"><div class="number">${requests.filter(r => r.status === "envoyée").length}</div><div class="label">En attente</div></div>
         <div class="stat-card"><div class="number">${requests.filter(r => r.is_sos).length}</div><div class="label">SOS</div></div>
-        <div class="stat-card"><div class="number">${users.filter(u => u.is_moderator).length}</div><div class="label">Modérateurs</div></div>`;
+        <div class="stat-card"><div class="number">${users.filter(u => u.is_moderator).length}</div><div class="label">Modérateurs</div></div>
+        <div class="stat-card"><div class="number">${visitsRes.count || 0}</div><div class="label">Visites enregistrées</div></div>`;
 }
 
 async function loadAdminUsers() {
@@ -1908,6 +1910,27 @@ async function trackFasoVisit(){
   const {error}=await db.from("site_visits").insert({visitor_key:visitor,path:"home",user_id:user?.id||null});
   if(!error)localStorage.setItem(key,day);
  }catch(e){console.warn("FasoService visit tracking unavailable",e)}
+}
+
+
+async function loadSupportMessages() {
+    if (!user?.is_admin) return toast("Réservé au propriétaire");
+    const box = getAdminList();
+    if (!box) return;
+    box.innerHTML = "<div class='empty-state'>Chargement des messages…</div>";
+    const { data, error } = await db.from("support_messages")
+        .select("id,name,phone,message,status,created_at")
+        .order("created_at", { ascending: false }).limit(50);
+    if (error) { box.innerHTML = "<div class='empty-state'>Impossible de charger les messages de support.</div>"; return; }
+    if (!data?.length) { box.innerHTML = "<div class='empty-state'>Aucun message de support.</div>"; return; }
+    box.innerHTML = data.map(m => "<article class='admin-item'><h4>" + escapeHTML(m.name) + " · " + escapeHTML(m.phone) + "</h4><p class='muted'>" + new Date(m.created_at).toLocaleString("fr-FR") + " · " + escapeHTML(m.status) + "</p><p>" + escapeHTML(m.message) + "</p>" + (m.status === "new" ? "<button class='btn-secondary' onclick=\"markSupportMessageRead('" + m.id + "')\">Marquer comme traité</button>" : "") + "</article>").join("");
+}
+async function markSupportMessageRead(id) {
+    if (!user?.is_admin) return;
+    const { error } = await db.from("support_messages").update({ status: "read" }).eq("id", id);
+    if (error) return toast("Mise à jour impossible : " + error.message);
+    toast("Message marqué comme traité.");
+    await loadSupportMessages();
 }
 
 /* ========== START ========== */
