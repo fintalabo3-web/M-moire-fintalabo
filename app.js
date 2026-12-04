@@ -1063,7 +1063,7 @@ async function displayMyRequests() {
         return;
     }
     box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
-    const { data, error } = await db.from("requests").select("*").eq("client_id", user.id).order("created_at", { ascending: false });
+    const { data, error } = await db.from("requests").select("*, provider:providers(user_id)").eq("client_id", user.id).order("created_at", { ascending: false });
     if (error) {
         box.innerHTML = `<div class="empty-state"><p>Erreur</p></div>`;        return;
     }
@@ -1083,7 +1083,7 @@ async function displayMyRequests() {
                 <p class="muted" style="font-size:0.78rem;">${date}</p>
                 <p style="margin-top:8px;">${escapeHTML(r.description || "")}</p>
                 ${r.provider_id ? `<button class="btn-secondary full" style="margin-top:10px;"
-                    onclick="startChatFromRequest('${r.id}','${r.provider_id}',decodeURIComponent('${encodeInlineArg(r.provider_name || "Prestataire")}'))">Message</button>` : ""}
+                    onclick="startChatFromRequest('${r.id}','${r.provider?.user_id || ""}',decodeURIComponent('${encodeInlineArg(r.provider_name || "Prestataire")}'))">Message</button>` : ""}
                 ${r.status === "terminée" ? `<button class="btn-secondary full" style="margin-top:8px;" onclick="openLeaveReview('${r.id}')">Laisser un avis</button>` : ""}
             </div>`;
     }).join("");
