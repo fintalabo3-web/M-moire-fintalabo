@@ -148,6 +148,8 @@ function showPage(pageId) {
     if (pageId === "adminDashboard") displayAdminDashboard();
     if (pageId === "messages") loadMessages();
     if (pageId === "home") loadAnnouncement();
+    if (pageId === "ideas") loadIdeas();
+    if (pageId === "favorites") loadMyFavorites();
     if (pageId === "modDashboard") {
         const list = getAdminList();
         if (list) list.innerHTML = "";
@@ -486,6 +488,10 @@ async function displayAccount() {
                 <button class="btn-secondary full" onclick="showPage('dashboard')"><i data-lucide="layout-dashboard"></i> Tableau de bord</button>
             ` : `<button class="btn-secondary full" onclick="showPage('myRequests')"><i data-lucide="clipboard-list"></i> Mes demandes</button>`}
             <button class="btn-secondary full" onclick="requestBrowserNotifications().then(ok=>toast(ok?'Notifications activées':'Notifications refusées ou indisponibles'))"><i data-lucide="bell"></i> Activer les notifications</button>
+            <button class="btn-secondary full" onclick="showPage('favorites')">♥ Mes favoris</button>
+            <button class="btn-secondary full" onclick="showPage('community')">Communauté, FAQ et idées</button>
+            <button class="btn-secondary full" onclick="showPage('support')">Aide et support</button>
+            <button class="btn-secondary full" onclick="shareFasoService()">Partager l'application</button>
             <button class="btn-secondary full" style="color:#B91C1C;border-color:#FECACA;" onclick="logout()"><i data-lucide="log-out"></i> Se déconnecter</button>
         </div>`;
     if (window.lucide) window.lucide.createIcons();
@@ -1822,12 +1828,95 @@ async function clearSubscriptionRequest(providerId) {
     loadSubscriptionRequests();
 }
 
+
+/* ========== COMMUNAUTÉ, IDÉES, FAVORIS ET SUPPORT ========== */
+async function loadIdeas(){
+ const composer=document.getElementById("ideaComposer"),list=document.getElementById("ideasList");if(!composer||!list)return;
+ composer.innerHTML=user?"<h3>Proposer une idée</h3><label for='ideaTitle'>Titre</label><input id='ideaTitle' maxlength='120' placeholder='Une amélioration à proposer'><label for='ideaBody'>Votre idée</label><textarea id='ideaBody' rows='4' maxlength='3000' placeholder='Expliquez votre proposition…'></textarea><button class='btn-primary full' onclick='submitCommunityIdea()'>Publier mon idée</button>":"<div class='empty-state'><p>Connectez-vous pour participer.</p><button class='btn-primary' onclick=\"showPage('login')\">Se connecter</button></div>";
+ list.innerHTML="<div class='empty-state'>Chargement…</div>";
+ const {data:posts,error}=await db.from("idea_posts").select("id,title,body,author_name,created_at").order("created_at",{ascending:false}).limit(50);
+ if(error){list.innerHTML="<div class='empty-state'>Impossible de charger les idées.</div>";return}
+ if(!posts?.length){list.innerHTML="<div class='empty-state'><p>Aucune idée pour le moment. Soyez le premier à contribuer.</p></div>";return}
+ const ids=posts.map(p=>p.id);
+ const [lr,cr,mr]=await Promise.all([db.from("idea_likes").select("post_id").in("post_id",ids),db.from("idea_comments").select("id,post_id,author_name,body,created_at").in("post_id",ids).order("created_at"),user?db.from("idea_likes").select("post_id").eq("user_id",user.id).in("post_id",ids):Promise.resolve({data:[]})]);
+ const likes=lr.data||[],comments=cr.data||[],mine=new Set((mr.data||[]).map(x=>x.post_id));
+ list.innerHTML=posts.map(p=>{
+  const pc=comments.filter(c=>c.post_id===p.id),n=likes.filter(x=>x.post_id===p.id).length;
+  const commentHtml=pc.map(c=>"<p><strong>"+escapeHTML(c.author_name||"Membre")+" :</strong> "+escapeHTML(c.body)+"</p>").join("");
+  return "<article class='card idea-card'><div class='idea-meta'><strong>"+escapeHTML(p.author_name||"Membre FasoService")+"</strong><span>"+new Date(p.created_at).toLocaleDateString("fr-FR")+"</span></div><h3>"+escapeHTML(p.title)+"</h3><p>"+escapeHTML(p.body).replace(/\n/g,"<br>")+"</p><div class='idea-actions'><button class='btn-secondary' onclick=\"toggleIdeaLike('"+p.id+"')\">♥ "+n+(mine.has(p.id)?" · Vous":"")+" J'aime</button><button class='btn-secondary' onclick=\"commentOnIdea('"+p.id+"')\">Commenter ("+pc.length+")</button></div>"+(commentHtml?"<div class='idea-comments'>"+commentHtml+"</div>":"")+"</article>";
+ }).join("");
+}
+async function submitCommunityIdea(){
+ if(!user)return showPage("login");
+ const title=document.getElementById("ideaTitle")?.value.trim()||"",body=document.getElementById("ideaBody")?.value.trim()||"";
+ if(title.length<3||title.length>120)return toast("Titre : 3 à 120 caractères.");
+ if(body.length<10||body.length>3000)return toast("Idée : 10 à 3000 caractères.");
+ const {error}=await db.from("idea_posts").insert({title,body,author_id:user.id,author_name:user.name||"Membre FasoService"});
+ if(error)return toast("Publication impossible : "+error.message);
+ toast("Votre idée a été publiée.");await loadIdeas();
+}
+async function toggleIdeaLike(postId){
+ if(!user)return showPage("login");
+ const {data,error}=await db.from("idea_likes").select("post_id").eq("post_id",postId).eq("user_id",user.id).maybeSingle();
+ if(error)return toast("Impossible de vérifier votre réaction.");
+ const r=data?await db.from("idea_likes").delete().eq("post_id",postId).eq("user_id",user.id):await db.from("idea_likes").insert({post_id:postId,user_id:user.id});
+ if(r.error)return toast("Action impossible : "+r.error.message);await loadIdeas();
+}
+async function commentOnIdea(postId){
+ if(!user)return showPage("login");
+ const body=prompt("Votre commentaire (10 à 1000 caractères) :");if(body===null)return;
+ const clean=body.trim();if(clean.length<10||clean.length>1000)return toast("Commentaire : 10 à 1000 caractères.");
+ const {error}=await db.from("idea_comments").insert({post_id:postId,author_id:user.id,author_name:user.name||"Membre FasoService",body:clean});
+ if(error)return toast("Commentaire impossible : "+error.message);toast("Commentaire ajouté.");await loadIdeas();
+}
+async function loadMyFavorites(){
+ const box=document.getElementById("favoritesList");if(!box)return;
+ if(!user){box.innerHTML="<div class='empty-state'>Connectez-vous pour retrouver vos favoris.<button class='btn-primary' onclick=\"showPage('login')\">Se connecter</button></div>";return}
+ box.innerHTML="<div class='empty-state'>Chargement…</div>";
+ const {data,error}=await db.from("favorites").select("provider_id,provider:providers(id,name,category,city,available,verified)").eq("user_id",user.id).order("created_at",{ascending:false});
+ if(error){box.innerHTML="<div class='empty-state'>Impossible de charger vos favoris.</div>";return}
+ const items=(data||[]).filter(x=>x.provider);
+ box.innerHTML=items.length?items.map(x=>"<article class='card favorite-card'><div><strong>"+escapeHTML(x.provider.name||"Prestataire")+"</strong><p class='muted'>"+escapeHTML(x.provider.category||"")+" · "+escapeHTML(x.provider.city||"")+"</p><p class='muted'>"+(x.provider.available?"Disponible":"Indisponible")+(x.provider.verified?" · Vérifié":"")+"</p></div><button class='btn-secondary' onclick=\"removeMyFavorite('"+x.provider.id+"')\">Retirer</button></article>").join(""):"<div class='empty-state'>Vous n'avez pas encore de favori.<button class='btn-primary' onclick=\"showPage('home')\">Découvrir les prestataires</button></div>";
+}
+async function removeMyFavorite(id){
+ if(!user)return showPage("login");
+ const {error}=await db.from("favorites").delete().eq("user_id",user.id).eq("provider_id",id);
+ if(error)return toast("Impossible de retirer ce favori.");toast("Favori retiré.");await loadMyFavorites();
+}
+async function submitFasoSupport(){
+ const name=document.getElementById("supportName")?.value.trim()||"",phone=document.getElementById("supportPhone")?.value.trim()||"",message=document.getElementById("supportMessage")?.value.trim()||"",website=document.getElementById("supportWebsite")?.value||"";
+ if(name.length<2)return toast("Indiquez votre nom.");
+ if(phone.replace(/\D/g,"").length<6)return toast("Indiquez un numéro valide.");
+ if(message.length<10)return toast("Votre message est trop court.");
+ const b=document.getElementById("supportSubmitButton");if(b){b.disabled=true;b.textContent="Envoi…"}
+ try{
+  const {error}=await db.rpc("submit_support_message",{new_name:name,new_phone:phone,new_message:message,new_website:website});
+  if(error)throw error;document.getElementById("supportMessage").value="";toast("Votre message a bien été transmis à FasoService.");
+ }catch(e){toast("Envoi impossible : "+(e?.message||"réessayez plus tard"))}
+ finally{if(b){b.disabled=false;b.textContent="Envoyer le message"}}
+}
+async function shareFasoService(){
+ const data={title:"FasoService",text:"Trouvez un professionnel de confiance partout au Burkina Faso.",url:"https://fasoservice.netlify.app/"};
+ try{if(navigator.share)await navigator.share(data);else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(data.url);toast("Lien FasoService copié.")}else toast("Partage indisponible sur cet appareil.")}
+ catch(e){if(e?.name!=="AbortError")toast("Impossible de partager le lien.")}
+}
+async function trackFasoVisit(){
+ try{
+  const day=new Date().toISOString().slice(0,10),key="fasoservice_visit_day";if(localStorage.getItem(key)===day)return;
+  let visitor=localStorage.getItem("fasoservice_visitor_key");
+  if(!visitor){visitor=window.crypto?.randomUUID?crypto.randomUUID():"fs-"+Date.now()+"-"+Math.random().toString(36).slice(2);localStorage.setItem("fasoservice_visitor_key",visitor)}
+  const {error}=await db.from("site_visits").insert({visitor_key:visitor,path:"home",user_id:user?.id||null});
+  if(!error)localStorage.setItem(key,day);
+ }catch(e){console.warn("FasoService visit tracking unavailable",e)}
+}
+
 /* ========== START ========== */
 
 async function startApp() {
     renderCategories();
     renderBottomNav();
     await restoreSession();
+    await trackFasoVisit();
     loadAnnouncement();
     showPage(user ? (user.role === "provider" ? "dashboard" : "home") : "home");
     if (user) {
