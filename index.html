@@ -420,6 +420,56 @@
             </div>
         </section>
 
+
+        <!-- COMMUNAUTÉ -->
+        <section id="community" class="page">
+            <div class="page-header"><h1>Communauté FasoService</h1></div>
+            <div class="card community-intro">
+                <h3>Ensemble, améliorons les services au Burkina Faso</h3>
+                <p class="muted">Partagez vos idées, proposez des améliorations et échangez avec la communauté.</p>
+                <button class="btn-primary full" onclick="showPage('ideas')"><i data-lucide="lightbulb"></i> Boîte à idées</button>
+            </div>
+            <div class="card">
+                <h3>Questions fréquentes</h3>
+                <details class="fs-faq"><summary>FasoService est-il gratuit ?</summary><p>Oui. L'utilisation de la plateforme est gratuite au lancement. Les éventuels frais convenus pour une prestation sont réglés directement entre le client et le prestataire.</p></details>
+                <details class="fs-faq"><summary>Comment trouver un prestataire ?</summary><p>Recherchez un métier, choisissez une ville et consultez le profil du professionnel avant d'envoyer une demande.</p></details>
+                <details class="fs-faq"><summary>Comment devenir prestataire ?</summary><p>Créez un compte prestataire, complétez votre profil, ajoutez vos services et indiquez vos disponibilités.</p></details>
+                <details class="fs-faq"><summary>Comment signaler un problème ?</summary><p>Utilisez le formulaire de support pour contacter l'équipe FasoService.</p></details>
+                <details class="fs-faq"><summary>Comment fonctionne le paiement ?</summary><p>Le paiement de la prestation est convenu directement entre le client et le prestataire. FasoService ne collecte pas le paiement de la prestation.</p></details>
+            </div>
+            <div class="card">
+                <h3>Faire connaître FasoService</h3>
+                <p class="muted">Aidez d'autres personnes à trouver des professionnels près de chez elles.</p>
+                <button class="btn-secondary full" onclick="shareFasoService()"><i data-lucide="share-2"></i> Partager FasoService</button>
+            </div>
+        </section>
+
+        <!-- BOÎTE À IDÉES -->
+        <section id="ideas" class="page">
+            <div class="page-header"><button class="back-btn" onclick="showPage('community')"><i data-lucide="arrow-left"></i></button><h1>Boîte à idées</h1></div>
+            <div id="ideaComposer" class="card"></div>
+            <div id="ideasList"><div class="empty-state">Chargement des idées…</div></div>
+        </section>
+
+        <!-- FAVORIS -->
+        <section id="favorites" class="page">
+            <div class="page-header"><button class="back-btn" onclick="showPage('account')"><i data-lucide="arrow-left"></i></button><h1>Mes favoris</h1></div>
+            <div id="favoritesList"><div class="empty-state">Chargement…</div></div>
+        </section>
+
+        <!-- SUPPORT -->
+        <section id="support" class="page">
+            <div class="page-header"><button class="back-btn" onclick="showPage('account')"><i data-lucide="arrow-left"></i></button><h1>Contacter FasoService</h1></div>
+            <div class="card">
+                <p class="muted">Une question, une difficulté ou une suggestion ? Écrivez-nous. Nous vous répondrons dès que possible.</p>
+                <label for="supportName">Nom</label><input id="supportName" type="text" maxlength="100" autocomplete="name" placeholder="Votre nom">
+                <label for="supportPhone">Téléphone</label><input id="supportPhone" type="tel" maxlength="25" autocomplete="tel" placeholder="+226…">
+                <label for="supportMessage">Votre message</label><textarea id="supportMessage" rows="5" maxlength="3000" placeholder="Expliquez-nous votre besoin (10 caractères minimum)…"></textarea>
+                <div class="fs-honeypot" aria-hidden="true"><label for="supportWebsite">Site web</label><input id="supportWebsite" type="text" tabindex="-1" autocomplete="off"></div>
+                <button id="supportSubmitButton" class="btn-primary full" onclick="submitFasoSupport()"><i data-lucide="send"></i> Envoyer le message</button>
+            </div>
+        </section>
+
         <!-- ADMIN -->
         <section id="adminDashboard" class="page">
             <div class="page-header"><h1>Administration</h1></div>
