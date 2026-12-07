@@ -1775,7 +1775,7 @@ async function loadAdminSOSRequests() {
     const box = getAdminList();
     if (!box) return;
     box.innerHTML = '<div class="empty-state"><p>Chargement des urgences SOS…</p></div>';
-    const { data, error } = await db.rpc("staff_list_sos_requests");
+    const { data, error } = await db.rpc("staff_list_sos_cases");
     if (error) {
         console.error("Chargement des urgences SOS impossible", error);
         box.innerHTML = '<div class="empty-state"><p>Impossible de charger les urgences SOS.</p></div>';
@@ -1785,14 +1785,84 @@ async function loadAdminSOSRequests() {
         box.innerHTML = '<div class="empty-state"><p>Aucune urgence SOS enregistrée.</p></div>';
         return;
     }
-    box.innerHTML = data.map(r => `
+    const labels = {
+        nouvelle: "Nouvelle",
+        en_cours: "Prise en charge",
+        résolue: "Résolue",
+        classée_sans_suite: "Classée sans suite"
+    };
+    box.innerHTML = data.map(r => {
+        const status = r.case_status || "nouvelle";
+        const actions = [];
+        if (status === "nouvelle") actions.push(`<button class="btn-primary" onclick="updateSOSCase('${r.id}','en_cours')">Prendre en charge</button>`);
+        if (status === "en_cours") {
+            actions.push(`<button class="btn-primary" onclick="updateSOSCase('${r.id}','résolue')">Marquer résolue</button>`);
+            actions.push(`<button class="btn-secondary" onclick="updateSOSCase('${r.id}','classée_sans_suite')">Classer sans suite</button>`);
+        }
+        if (status === "résolue" || status === "classée_sans_suite") {
+            actions.push('<span class="badge-role">Traitement clôturé</span>');
+        }
+        actions.push(`<button class="btn-secondary" onclick="loadAdminSOSHistory('${r.id}')">Historique</button>`);
+        return `
         <article class="admin-item">
             <h4>${escapeHTML(r.category || "Urgence")} <span class="badge-suspended">SOS</span></h4>
             <p class="muted">${escapeHTML(r.client_name || "Client")} · ${escapeHTML(r.client_phone || "")}</p>
-            <p class="muted">${escapeHTML(r.location || "Lieu non précisé")} · ${escapeHTML(r.status || "")}</p>
+            <p class="muted">${escapeHTML(r.location || "Lieu non précisé")} · Demande : ${escapeHTML(r.request_status || "")}</p>
             <p>${escapeHTML(r.description || "")}</p>
             <p class="muted">Prestataire : ${escapeHTML(r.provider_name || "Non attribué")} · ${r.created_at ? new Date(r.created_at).toLocaleString("fr-FR") : ""}</p>
-        </article>`).join("");
+            <p><strong>Suivi SOS : ${escapeHTML(labels[status] || status)}</strong></p>
+            <p class="muted">Responsable : ${escapeHTML(r.handled_by_name || "Non attribué")} · Mise à jour : ${r.updated_at ? new Date(r.updated_at).toLocaleString("fr-FR") : "—"}</p>
+            ${r.case_note ? `<p>Dernière note : ${escapeHTML(r.case_note)}</p>` : ""}
+            <div class="admin-actions">${actions.join("")}</div>
+        </article>`;
+    }).join("");
+}
+
+async function updateSOSCase(requestId, nextStatus) {
+    if (!hasPermission("manage_sos")) return toast("Permission refusée");
+    const labels = { en_cours: "prise en charge", résolue: "résolue", classée_sans_suite: "classée sans suite" };
+    if (!labels[nextStatus]) return toast("Action SOS invalide.");
+    const note = prompt("Note de suivi (facultative, 1 000 caractères maximum) :");
+    if (note === null) return;
+    if (note.length > 1000) return toast("La note ne doit pas dépasser 1 000 caractères.");
+    const { error } = await db.rpc("staff_update_sos_case", {
+        target_request_id: requestId,
+        new_case_status: nextStatus,
+        new_note: note.trim() || null
+    });
+    if (error) {
+        console.error("Mise à jour SOS impossible", error);
+        return toast("Mise à jour impossible : " + error.message);
+    }
+    toast("Urgence " + labels[nextStatus] + ".");
+    loadAdminSOSRequests();
+}
+
+async function loadAdminSOSHistory(requestId) {
+    if (!hasPermission("manage_sos")) return toast("Permission refusée");
+    const box = getAdminList();
+    if (!box) return;
+    box.innerHTML = '<div class="empty-state"><p>Chargement de l’historique…</p></div>';
+    const { data, error } = await db.rpc("staff_list_sos_history", { target_request_id: requestId });
+    if (error) {
+        console.error("Historique SOS impossible", error);
+        box.innerHTML = '<div class="empty-state"><p>Impossible de charger l’historique.</p><button class="btn-secondary" onclick="loadAdminSOSRequests()">Retour aux urgences</button></div>';
+        return;
+    }
+    const labels = { en_cours: "Prise en charge", résolue: "Résolue", classée_sans_suite: "Classée sans suite" };
+    box.innerHTML = `
+        <div class="admin-item">
+            <h3>Historique de l’urgence SOS</h3>
+            <button class="btn-secondary" onclick="loadAdminSOSRequests()">Retour aux urgences</button>
+        </div>
+        ${(data || []).map(e => `
+            <article class="admin-item">
+                <h4>${escapeHTML(e.actor_phone || "Membre du personnel")}</h4>
+                <p class="muted">${e.created_at ? new Date(e.created_at).toLocaleString("fr-FR") : ""}</p>
+                <p>${escapeHTML(labels[e.new_status] || e.action || "Intervention")}</p>
+                ${e.previous_status ? `<p class="muted">Avant : ${escapeHTML(labels[e.previous_status] || e.previous_status)}</p>` : ""}
+                ${e.note ? `<p>${escapeHTML(e.note)}</p>` : ""}
+            </article>`).join("") || '<div class="empty-state"><p>Aucune intervention enregistrée.</p></div>'}`;
 }
 
 async function loadAdminRequests() {
