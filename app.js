@@ -2142,6 +2142,36 @@ async function toggleFavoriteProvider(providerId) {
     await openPublicProfile(providerId);
 }
 
+/* ========== SYNCHRONISATION DE SESSION ========== */
+// Garde l'interface alignée avec Supabase lorsqu'une session est fermée
+// depuis un autre onglet, un autre appareil ou après révocation.
+db.auth.onAuthStateChange((event) => {
+    if (event !== "SIGNED_OUT" && event !== "USER_DELETED") return;
+
+    user = null;
+    currentProvider = null;
+    currentConversation = null;
+    lastUnreadCount = 0;
+
+    if (window._msgPoll) {
+        clearInterval(window._msgPoll);
+        window._msgPoll = null;
+    }
+
+    currentMode = "client";
+    renderBottomNav();
+
+    const activePage = document.querySelector(".page.active");
+    const privatePages = new Set([
+        "account", "dashboard", "receivedRequests", "messages",
+        "myRequests", "favorites", "editProvider",
+        "adminDashboard", "modDashboard"
+    ]);
+    if (activePage && privatePages.has(activePage.id)) {
+        showPage("account");
+    }
+});
+
 /* ========== START ========== */
 
 async function startApp() {
