@@ -1137,8 +1137,10 @@ function renderReceivedRequestCard(r) {
             ${r.client_phone ? `<p class="muted">📞 ${escapeHTML(r.client_phone)}</p>` : ""}
             ${r.client_id ? `<button class="btn-secondary full" style="margin-top:10px;"
                 onclick="startChatFromRequest('${r.id}','${r.client_id}',decodeURIComponent('${encodeInlineArg(r.client_name || "Client")}'))">Message</button>` : ""}
-            ${r.status === "envoyée" || r.status === "acceptée" ? `
+            ${r.status === "envoyée" ? `
                 <button class="btn-secondary full" style="margin-top:8px;" onclick="acceptRequest('${r.id}')">Accepter</button>
+            ` : ""}
+            ${r.status === "acceptée" ? `
                 <button class="btn-primary full" style="margin-top:8px;" onclick="markRequestCompleted('${r.id}')">Marquer terminée</button>
             ` : ""}
         </div>`;
