@@ -1001,7 +1001,7 @@ async function addGalleryPhoto() {
         toast("Upload...");
         const url = await uploadProviderFile(file, "gallery");
         if (!url) return toast("Erreur upload");
-        const { error } = await db.rpc("add_gallery_photo", { new_provider_id: editingProviderId, new_photo_url: url });
+        const { error } = await db.rpc("add_gallery_photo", { new_provider_id: editingProviderId, new_photo_url: url, new_caption: null });
         if (error) return toast("Erreur enregistrement");
         toast("Photo ajoutée");
         loadGalleryManager(editingProviderId);
@@ -1054,7 +1054,7 @@ async function loadServicesManager(providerId) {
         </div>`;
 }
 
-async function addService() {
+async async function addService() {
     if (!editingProviderId) return toast("Enregistrez d'abord le profil");
     const name = document.getElementById("svcName")?.value.trim();
     const price = Number(document.getElementById("svcPrice")?.value);
@@ -1187,7 +1187,7 @@ async function acceptRequest(requestId) {
     displayReceivedRequests();
 }
 
-async function markRequestCompleted(requestId) {
+async async function markRequestCompleted(requestId) {
     if (!confirm("Confirmer que le service est terminé ?")) return;
     const { error } = await db.rpc("complete_service_request", {
         target_request_id: requestId
