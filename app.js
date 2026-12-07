@@ -1706,6 +1706,12 @@ async function displayAdminDashboard() {
         db.from("requests").select("id,status,is_sos"),
         db.from("site_visits").select("id", { count: "exact", head: true })
     ]);
+    const failedStats = [usersRes, providersRes, requestsRes, visitsRes].some(result => result.error);
+    if (failedStats) {
+        console.error("Chargement des statistiques administrateur incomplet", usersRes.error || providersRes.error || requestsRes.error || visitsRes.error);
+        statsBox.innerHTML = '<div class="empty-state"><p>Statistiques momentanément indisponibles. Réessayez plus tard.</p></div>';
+        return;
+    }
     const users = usersRes.data || [];
     const requests = requestsRes.data || [];
     statsBox.innerHTML = `
@@ -1721,7 +1727,13 @@ async function displayAdminDashboard() {
 async function loadAdminUsers() {
     if (!hasPermission("view_users")) return toast("Permission refusée");
     const box = getAdminList();
-    const { data } = await db.from("users").select("*").order("created_at", { ascending: false }).limit(50);
+    if (!box) return;
+    const { data, error } = await db.from("users").select("*").order("created_at", { ascending: false }).limit(50);
+    if (error) {
+        console.error("Chargement des utilisateurs impossible", error);
+        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les utilisateurs.</p></div>';
+        return;
+    }
     box.innerHTML = (data || []).map(u => `
         <div class="admin-item">
             <h4>${escapeHTML(u.name || "")} <span class="badge-role">${escapeHTML(u.role || "")}</span>
@@ -1738,7 +1750,13 @@ async function loadAdminUsers() {
 async function loadAdminProviders() {
     if (!hasPermission("view_providers")) return toast("Permission refusée");
     const box = getAdminList();
-    const { data } = await db.from("providers").select("id,name,category,city,verified,rating,created_at").order("created_at", { ascending: false }).limit(50);
+    if (!box) return;
+    const { data, error } = await db.from("providers").select("id,name,category,city,verified,rating,created_at").order("created_at", { ascending: false }).limit(50);
+    if (error) {
+        console.error("Chargement des prestataires impossible", error);
+        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les prestataires.</p></div>';
+        return;
+    }
     box.innerHTML = (data || []).map(p => `
         <div class="admin-item">
             <h4>${escapeHTML(p.name)} ${p.verified ? '<span class="badge-verified">✓</span>' : ""}</h4>
@@ -1755,7 +1773,13 @@ async function loadAdminProviders() {
 async function loadAdminRequests() {
     if (!hasPermission("view_requests")) return toast("Permission refusée");
     const box = getAdminList();
-    const { data } = await db.from("requests").select("*").order("created_at", { ascending: false }).limit(50);
+    if (!box) return;
+    const { data, error } = await db.from("requests").select("*").order("created_at", { ascending: false }).limit(50);
+    if (error) {
+        console.error("Chargement des demandes administrateur impossible", error);
+        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les demandes.</p></div>';
+        return;
+    }
     box.innerHTML = (data || []).map(r => `
         <div class="admin-item">
             <h4>${escapeHTML(r.client_name || "")} → ${escapeHTML(r.provider_name || "")}</h4>
@@ -1767,7 +1791,13 @@ async function loadAdminRequests() {
 async function loadAdminModerators() {
     if (!user?.is_admin) return toast("Réservé au propriétaire");
     const box = getAdminList();
-    const { data } = await db.from("users").select("*").eq("is_moderator", true);
+    if (!box) return;
+    const { data, error } = await db.from("users").select("*").eq("is_moderator", true);
+    if (error) {
+        console.error("Chargement des modérateurs impossible", error);
+        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les modérateurs.</p></div>';
+        return;
+    }
     box.innerHTML = `
         <div class="card" style="margin-bottom:10px;">
             <h3 style="margin-bottom:8px;">Ajouter un modérateur</h3>
