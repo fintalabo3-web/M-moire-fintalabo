@@ -19,6 +19,7 @@ Plateforme de mise en relation entre clients et prestataires de services au Burk
 | `sw.js` | Service Worker et cache versionné |
 | `announcements-migration.sql` | Extension Supabase pour les annonces multimédias |
 | `manifest.json` | Configuration d'installation PWA |
+| `icon.svg` | Icône vectorielle carrée utilisée par le navigateur et la PWA |
 
 ## Fonctionnalités
 - Recherche et profils prestataires
