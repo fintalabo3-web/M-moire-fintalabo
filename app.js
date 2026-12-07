@@ -442,16 +442,31 @@ async function loadCurrentUser(userId) {
 }
 
 async function restoreSession() {
-    const { data: { session } } = await db.auth.getSession();
-    if (!session?.user) return;
-    await loadCurrentUser(session.user.id);
-    if (!user) return;
-    if (user.suspended) {
-        toast("Compte suspendu.");
-        await logout();
-        return;
+    try {
+        const { data, error } = await db.auth.getSession();
+        if (error) {
+            console.error("Vérification de session impossible", error);
+            toast("Impossible de vérifier votre session. Réessayez.");
+            return;
+        }
+        const session = data?.session;
+        if (!session?.user) return;
+
+        const profile = await loadCurrentUser(session.user.id);
+        if (!profile) {
+            toast("Votre profil est momentanément indisponible. Réessayez.");
+            return;
+        }
+        if (profile.suspended) {
+            toast("Compte suspendu.");
+            await logout();
+            return;
+        }
+        if (profile.role === "provider") switchMode("provider");
+    } catch (error) {
+        console.error("Restauration de session impossible", error);
+        toast("Impossible de restaurer votre session. Réessayez.");
     }
-    if (user.role === "provider") switchMode("provider");
 }
 
 /* ========== COMPTE ========== */
@@ -2151,6 +2166,8 @@ db.auth.onAuthStateChange((event) => {
     user = null;
     currentProvider = null;
     currentConversation = null;
+    editingProviderId = null;
+    myRequestsCache = {};
     lastUnreadCount = 0;
 
     if (window._msgPoll) {
@@ -2164,8 +2181,8 @@ db.auth.onAuthStateChange((event) => {
     const activePage = document.querySelector(".page.active");
     const privatePages = new Set([
         "account", "dashboard", "receivedRequests", "messages",
-        "myRequests", "favorites", "editProvider",
-        "adminDashboard", "modDashboard"
+        "conversation", "request", "requestSent", "myRequests",
+        "favorites", "editProvider", "adminDashboard", "modDashboard"
     ]);
     if (activePage && privatePages.has(activePage.id)) {
         showPage("account");
