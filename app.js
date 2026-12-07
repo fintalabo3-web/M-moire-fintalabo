@@ -284,7 +284,7 @@ function filterCategories() {
     if (!input || !grid) return;
     const term = input.value.trim().toLowerCase();
     grid.querySelectorAll(".category").forEach(btn => {
-        const label = (btn.querySelector("span")?.textContent || "").toLowerCase();
+        const label = (btn.querySelectorAll("span")[1]?.textContent || "").toLowerCase();
         const isOther = label.includes("autre");
         btn.style.display = !term || label.includes(term) || isOther ? "" : "none";
     });
