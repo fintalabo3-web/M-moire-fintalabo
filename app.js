@@ -304,9 +304,9 @@ async function searchProvidersFromHome() {
     // a raw PostgREST .or() filter expression.
     const pattern = `%${term}%`;
     const [nameRes, categoryRes, cityRes] = await Promise.all([
-        db.from("providers").select("*").ilike("name", pattern),
-        db.from("providers").select("*").ilike("category", pattern),
-        db.from("providers").select("*").ilike("city", pattern)
+        db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").ilike("name", pattern),
+        db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").ilike("category", pattern),
+        db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").ilike("city", pattern)
     ]);
 
     const firstError = nameRes.error || categoryRes.error || cityRes.error;
@@ -525,7 +525,7 @@ async function loadProviders() {
     if (!list) return;
     list.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
 
-    let query = db.from("providers").select("*").order("rating", { ascending: false });
+    let query = db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").order("rating", { ascending: false });
 
     if (currentCategory && currentCategory !== "Autre métier") {
         query = query.eq("category", currentCategory);
@@ -539,16 +539,6 @@ async function loadProviders() {
     if (currentCategory === "Autre métier" && data) {
         const standard = new Set(STANDARD_CATEGORIES.map(c => c.name));
         data = data.filter(p => p.category && !standard.has(p.category));
-    }
-
-    // Profils expirés en bas
-    if (data) {
-        data = [...data].sort((a, b) => {
-            const ae = a.subscription_status === "expired" ? 1 : 0;
-            const be = b.subscription_status === "expired" ? 1 : 0;
-            if (ae !== be) return ae - be;
-            return (Number(b.rating) || 0) - (Number(a.rating) || 0);
-        });
     }
 
     if (error) {
@@ -611,7 +601,7 @@ async function openPublicProfile(providerId) {
     box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
     showPage("publicProfile");
 
-    const { data: p, error } = await db.from("providers").select("*").eq("id", providerId).maybeSingle();
+    const { data: p, error } = await db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").eq("id", providerId).maybeSingle();
     if (error || !p) {
         box.innerHTML = `<div class="empty-state"><p>Profil introuvable</p></div>`;
         return;
