@@ -125,7 +125,7 @@
             </div>
             <div id="conversationMessages" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;"></div>
             <div class="card">
-                <textarea id="messageInput" rows="2" placeholder="Écrire un message..."></textarea>
+                <textarea id="messageInput" rows="2" maxlength="5000" placeholder="Écrire un message..."></textarea>
                 <button class="btn-primary full" style="margin-top:10px;" onclick="sendMessage()">Envoyer</button>
             </div>
         </section>
@@ -412,9 +412,9 @@
                     <option value="Autre">Autre</option>
                 </select>
                 <label for="sosDescription">Description</label>
-                <textarea id="sosDescription" rows="3" placeholder="Ex : Fuite d'eau importante..."></textarea>
+                <textarea id="sosDescription" rows="3" maxlength="1500" placeholder="Ex : Fuite d'eau importante..."></textarea>
                 <label for="sosLocation">Quartier / Adresse</label>
-                <input id="sosLocation" type="text" placeholder="Zone 1, derrière la station">
+                <input id="sosLocation" type="text" maxlength="180" placeholder="Zone 1, derrière la station">
                 <button class="btn-primary full" style="margin-top:18px;background:var(--red);" onclick="sendSOS()">
                     <i data-lucide="siren"></i> Envoyer l'urgence
                 </button>
