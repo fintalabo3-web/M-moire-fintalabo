@@ -1218,9 +1218,14 @@ async function submitReview() {
         req = data;
     }
     if (!req) return toast("Demande introuvable");
-    const { data: existing } = await db.from("reviews").select("id").eq("request_id", reviewTargetRequestId).maybeSingle();
+    const { data: existing, error: existingError } = await db.from("reviews").select("id").eq("request_id", reviewTargetRequestId).maybeSingle();
+    if (existingError) {
+        console.error(existingError);
+        return toast("Impossible de vérifier si un avis existe déjà. Réessayez.");
+    }
     if (existing) return toast("Avis déjà envoyé");
     const comment = document.getElementById("reviewComment")?.value.trim() || "";
+    if (comment.length > 1000) return toast("Votre commentaire ne doit pas dépasser 1 000 caractères.");
     const { error } = await db.rpc("create_provider_review", {
         target_request_id: reviewTargetRequestId,
         new_rating: reviewSelectedRating,
@@ -1866,7 +1871,12 @@ async function loadIdeas(){
  if(error){list.innerHTML="<div class='empty-state'>Impossible de charger les idées.</div>";return}
  if(!posts?.length){list.innerHTML="<div class='empty-state'><p>Aucune idée pour le moment. Soyez le premier à contribuer.</p></div>";return}
  const ids=posts.map(p=>p.id);
- const [lr,cr,mr]=await Promise.all([db.from("idea_likes").select("post_id").in("post_id",ids),db.from("idea_comments").select("id,post_id,author_name,body,created_at").in("post_id",ids).order("created_at"),user?db.from("idea_likes").select("post_id").eq("user_id",user.id).in("post_id",ids):Promise.resolve({data:[]})]);
+ const [lr,cr,mr]=await Promise.all([db.from("idea_likes").select("post_id").in("post_id",ids),db.from("idea_comments").select("id,post_id,author_name,body,created_at").in("post_id",ids).order("created_at"),user?db.from("idea_likes").select("post_id").eq("user_id",user.id).in("post_id",ids):Promise.resolve({data:[],error:null})]);
+ if(lr.error||cr.error||mr.error){
+  console.error("Community data loading error",lr.error,cr.error,mr.error);
+  list.innerHTML="<div class='empty-state'>Les idées sont chargées, mais les réactions ou commentaires sont temporairement indisponibles. Réessayez.</div>"+posts.map(p=>"<article class='card idea-card'><h3>"+escapeHTML(p.title)+"</h3><p>"+escapeHTML(p.body).replace(/\\n/g,"<br>")+"</p></article>").join("");
+  return;
+ }
  const likes=lr.data||[],comments=cr.data||[],mine=new Set((mr.data||[]).map(x=>x.post_id));
  list.innerHTML=posts.map(p=>{
   const pc=comments.filter(c=>c.post_id===p.id),n=likes.filter(x=>x.post_id===p.id).length;
