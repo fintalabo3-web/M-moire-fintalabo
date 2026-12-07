@@ -432,3 +432,37 @@ body[data-theme="dark"] .nav-item.active { background: rgba(80,180,120,.14); }
   .page.active { animation: none !important; }
   .nav-item { transition: none !important; }
 }
+
+
+/* Finitions UI — cartes métiers, prestataires et profils */
+.category{position:relative;border-color:color-mix(in srgb,currentColor 10%,transparent);box-shadow:0 4px 13px #173b2408}
+.category:hover,.category:focus-visible{transform:translateY(-3px);box-shadow:0 10px 22px #173b2418;border-color:color-mix(in srgb,currentColor 28%,transparent)}
+.category:focus-visible,.provider-card:focus-visible{outline:3px solid #d99b35;outline-offset:3px}
+.category-art{transition:transform .2s ease}
+.category:hover .category-art{transform:scale(1.06)}
+.provider-card{position:relative;overflow:hidden;cursor:pointer}
+.provider-card:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--green),var(--ochre));opacity:.7}
+.provider-card .provider-top{align-items:center}
+.provider-info h3{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.provider-meta{line-height:1.4}
+.provider-bottom{min-height:28px}
+.badge-available{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;background:#e7f6ec;color:#147342;font-size:10px;font-weight:850;white-space:nowrap}
+.badge-available:before{content:"";width:6px;height:6px;border-radius:50%;background:#20a45c;box-shadow:0 0 0 3px #20a45c20}
+.gold-card:before{background:linear-gradient(180deg,#e7b34e,#a96d12);opacity:1}
+#publicProfileContent .public-profile-main-card{position:relative;isolation:isolate;background:linear-gradient(155deg,var(--surface),var(--surface-2));border-color:color-mix(in srgb,var(--green) 20%,var(--line))}
+#publicProfileContent .public-profile-main-card h2{font-size:clamp(21px,5vw,27px);letter-spacing:-.55px}
+#publicProfileContent .public-profile-main-card .profile-avatar{box-shadow:0 12px 30px #153b2418;border:3px solid var(--surface)}
+#publicProfileContent .card h3{display:flex;align-items:center;gap:8px;font-size:16px;letter-spacing:-.2px}
+#publicProfileContent .card h3:before{content:"";width:4px;height:18px;border-radius:5px;background:var(--ochre);flex:none}
+#publicProfileContent .card img{transition:transform .2s ease,box-shadow .2s ease}
+#publicProfileContent .card img:hover{transform:scale(1.025);box-shadow:0 8px 20px #102c1c25}
+#publicProfileContent .card a:focus-visible,#publicProfileContent button:focus-visible{outline:3px solid #d99b35;outline-offset:3px}
+.stat-card{border:1px solid color-mix(in srgb,var(--green) 13%,var(--line));box-shadow:0 5px 16px #173b2408}
+.stat-card .number{letter-spacing:-.8px}
+.dashboard-actions>button,.account-actions-grid>button{transition:transform .18s ease,box-shadow .18s ease}
+.dashboard-actions>button:hover,.account-actions-grid>button:hover{transform:translateY(-2px);box-shadow:0 8px 18px #173b2414}
+body[data-theme="dark"] .badge-available{background:#173c29;color:#a9e9bd}
+body[data-theme="dark"] .badge-available:before{background:#58cf82;box-shadow:0 0 0 3px #58cf8225}
+body[data-theme="dark"] .category{border-color:#ffffff12;box-shadow:0 4px 13px #0002}
+@media(max-width:420px){.provider-card .avatar{width:54px;height:54px}.provider-info h3{font-size:12px}.badge-verified,.badge-gold{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.category-art,.provider-card,.dashboard-actions>button,.account-actions-grid>button{transition:none}}
