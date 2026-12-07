@@ -464,7 +464,7 @@ async function displayAccount() {
     const isProvider = user.role === "provider";
     let providerInfo = "";
     if (isProvider) {
-        const { data: mp } = await db.from("providers").select("category,city,available").eq("user_id", user.id).maybeSingle();
+        const { data: mp } = await db.rpc("get_my_provider_private");
         if (mp) {
             providerInfo = `<p class="muted" style="margin-top:6px;">${escapeHTML(mp.category)} · ${escapeHTML(mp.city || "")}${mp.available ? " · <span style='color:var(--green)'>Disponible</span>" : ""}</p>`;
         } else {
@@ -870,7 +870,7 @@ async function saveProviderProfile() {
         }
     }
 
-    const { data: existing } = await db.from("providers").select("id,photo_url,slug").eq("user_id", user.id).maybeSingle();
+    const { data: existing } = await db.rpc("get_my_provider_private");
 
     const providerData = {
         user_id: user.id,
@@ -1102,7 +1102,7 @@ async function displayReceivedRequests() {
             <button class="btn-primary" style="margin-top:12px;" onclick="showPage('login')">Se connecter</button></div>`;
         return;
     }
-    const { data: myProvider } = await db.from("providers").select("id,name,category").eq("user_id", user.id).maybeSingle();
+    const { data: myProvider } = await db.rpc("get_my_provider_private");
     if (!myProvider) {
         box.innerHTML = `<div class="empty-state"><p>Complétez votre profil prestataire</p></div>`;
         return;
