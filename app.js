@@ -169,6 +169,7 @@ function switchMode(mode) {
 function renderBottomNav() {
     const nav = document.getElementById("bottomNav");
     if (!nav) return;
+    nav.setAttribute("aria-label", "Navigation principale");
 
     if (currentMode === "client") {
         nav.innerHTML = `
@@ -207,7 +208,10 @@ function renderBottomNav() {
 
 function updateBottomNav(activePage) {
     document.querySelectorAll(".nav-item").forEach(item => {
-        item.classList.toggle("active", item.dataset.page === activePage);
+        const isActive = item.dataset.page === activePage;
+        item.classList.toggle("active", isActive);
+        if (isActive) item.setAttribute("aria-current", "page");
+        else item.removeAttribute("aria-current");
     });
 }
 
