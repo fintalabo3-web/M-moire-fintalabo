@@ -1068,7 +1068,7 @@ async function displayMyRequests() {
         return;
     }
     box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
-    const { data, error } = await db.from("requests").select("*, provider:providers(user_id)").eq("client_id", user.id).order("created_at", { ascending: false });
+    const { data, error } = await db.from("requests").select("*").eq("client_id", user.id).order("created_at", { ascending: false });
     if (error) {
         box.innerHTML = `<div class="empty-state"><p>Erreur</p></div>`;        return;
     }
@@ -1469,6 +1469,11 @@ async function sendMessage() {
 }
 
 async function startChatFromRequest(requestId, otherId, otherName) {
+    if (!otherId) {
+        const { data, error } = await db.rpc("get_request_other_participant", { target_request_id: requestId });
+        if (error || !data) return toast("Conversation introuvable ou non autorisée.");
+        otherId = data;
+    }
     await openConversation(otherId, otherName, requestId);
 }
 
