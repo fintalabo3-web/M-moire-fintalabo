@@ -1074,7 +1074,9 @@ async function displayMyRequests() {
     box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
     const { data, error } = await db.from("requests").select("*").eq("client_id", user.id).order("created_at", { ascending: false });
     if (error) {
-        box.innerHTML = `<div class="empty-state"><p>Erreur</p></div>`;        return;
+        console.error("Chargement des demandes client impossible :", error);
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger vos demandes. Vérifiez votre connexion puis réessayez.</p></div>`;
+        return;
     }
     myRequestsCache = {};
     (data || []).forEach(r => { myRequestsCache[r.id] = r; });
