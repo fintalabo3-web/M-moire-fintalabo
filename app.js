@@ -1055,7 +1055,7 @@ async function loadServicesManager(providerId) {
         </div>`;
 }
 
-async async function addService() {
+async function addService() {
     if (!editingProviderId) return toast("Enregistrez d'abord le profil");
     const name = document.getElementById("svcName")?.value.trim();
     const price = Number(document.getElementById("svcPrice")?.value);
@@ -1188,7 +1188,7 @@ async function acceptRequest(requestId) {
     displayReceivedRequests();
 }
 
-async async function markRequestCompleted(requestId) {
+async function markRequestCompleted(requestId) {
     if (!confirm("Confirmer que le service est terminé ?")) return;
     const { error } = await db.rpc("complete_service_request", {
         target_request_id: requestId
