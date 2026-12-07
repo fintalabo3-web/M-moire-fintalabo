@@ -1366,12 +1366,16 @@ async function getUnreadMessagesCount() {
     if (!user) return 0;
     const { count, error } = await db.from("messages").select("id", { count: "exact", head: true })
         .eq("receiver_id", user.id).eq("read", false);
-    if (error) return 0;
-    return count || 0;
+    if (error) {
+        console.error("Unread message count unavailable", error);
+        return null;
+    }
+    return count ?? 0;
 }
 
 async function updateMessageBadge() {
     const count = await getUnreadMessagesCount();
+    if (count === null) return;
     document.querySelectorAll('.nav-item[data-page="messages"]').forEach(btn => {
         let badge = btn.querySelector(".nav-badge");
         if (count > 0) {
@@ -1520,14 +1524,29 @@ async function startChatFromRequest(requestId, otherId, otherName) {
 /* ========== NOTIFS ========== */
 
 async function requestBrowserNotifications() {
-    if (!("Notification" in window)) return false;
+    if (!("Notification" in window)) {
+        toast("Les notifications ne sont pas prises en charge par ce navigateur.");
+        return false;
+    }
+    if (!window.isSecureContext) {
+        toast("Les notifications nécessitent une connexion HTTPS.");
+        return false;
+    }
     if (Notification.permission === "granted") return true;
-    if (Notification.permission === "denied") return false;
-    return (await Notification.requestPermission()) === "granted";
+    if (Notification.permission === "denied") {
+        toast("Autorisation refusée. Modifiez-la dans les paramètres du navigateur.");
+        return false;
+    }
+    try {
+        return (await Notification.requestPermission()) === "granted";
+    } catch (e) {
+        console.warn("Notification permission request failed", e);
+        return false;
+    }
 }
 
 function showBrowserNotification(title, body) {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState === "visible") return;
     try {
         new Notification(title, { body: body || "", icon: "icon-192.png", tag: "fasoservice-msg" });
     } catch (e) { console.error(e); }
@@ -1536,11 +1555,12 @@ function showBrowserNotification(title, body) {
 async function pollUnreadMessages() {
     if (!user) return;
     const count = await getUnreadMessagesCount();
+    if (count === null) return;
     if (count > lastUnreadCount && lastUnreadCount >= 0) {
         showBrowserNotification("FasoService", count === 1 ? "Nouveau message" : `${count} nouveaux messages`);
     }
     lastUnreadCount = count;
-    updateMessageBadge();
+    await updateMessageBadge();
 }
 
 function startMessagePolling() {
