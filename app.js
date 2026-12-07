@@ -872,7 +872,7 @@ async function saveProviderProfile() {
     if (priceRaw && (!Number.isFinite(Number(priceRaw)) || Number(priceRaw) < 0)) {
         return toast("Saisissez un tarif valide ou laissez le champ vide.");
     }
-    if (!["forfait", "heure", "jour", "mois", "devis"].includes(priceUnit)) {
+    if (!["forfait", "heure", "jour", "prestation", "devis"].includes(priceUnit)) {
         return toast("Unité de tarif invalide.");
     }
 
