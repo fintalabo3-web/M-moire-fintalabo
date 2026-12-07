@@ -796,7 +796,8 @@ async function openEditProvider() {
             CATEGORIES.map(c => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`).join("");
     }
 
-    const { data: existing } = await db.from("providers").select("*").eq("user_id", user.id).maybeSingle();
+    const { data: existing, error: existingError } = await db.rpc("get_my_provider_private");
+    if (existingError) return toast("Impossible de charger votre profil prestataire.");
 
     document.getElementById("provName").value = existing?.name || user.name || "";
     const isCustom = existing && !STANDARD_CATEGORIES.some(c => c.name === existing.category);
@@ -1264,7 +1265,8 @@ async function displayDashboard() {
             <button class="btn-primary full" onclick="showPage('login')">Se connecter</button></div>`;
         return;
     }
-    const { data: p } = await db.from("providers").select("*").eq("user_id", user.id).maybeSingle();
+    const { data: p, error: providerError } = await db.rpc("get_my_provider_private");
+    if (providerError) { box.innerHTML = `<div class="empty-state"><p>Impossible de charger votre espace prestataire.</p></div>`; return; }
     if (!p) {
         box.innerHTML = `<div class="card" style="text-align:center;">
             <p class="muted" style="margin-bottom:12px;">Complétez votre profil prestataire</p>
@@ -1671,7 +1673,7 @@ async function loadAdminUsers() {
 async function loadAdminProviders() {
     if (!hasPermission("view_providers")) return toast("Permission refusée");
     const box = getAdminList();
-    const { data } = await db.from("providers").select("*").order("created_at", { ascending: false }).limit(50);
+    const { data } = await db.from("providers").select("id,name,category,city,verified,rating,created_at").order("created_at", { ascending: false }).limit(50);
     box.innerHTML = (data || []).map(p => `
         <div class="admin-item">
             <h4>${escapeHTML(p.name)} ${p.verified ? '<span class="badge-verified">✓</span>' : ""}</h4>
@@ -1791,9 +1793,8 @@ async function toggleVerifyProvider(providerId, verify) {
 async function loadSubscriptionRequests() {
     if (!user?.is_admin) return toast("Réservé au propriétaire");
     const box = getAdminList();
-    const { data } = await db.from("providers").select("*")
-        .not("subscription_requested_at", "is", null)
-        .order("subscription_requested_at", { ascending: false });
+    const { data, error } = await db.rpc("admin_list_subscription_requests");
+    if (error) return toast("Impossible de charger les demandes d’abonnement.");
     if (!data?.length) {
         box.innerHTML = `<div class="empty-state"><p>Aucune demande</p></div>`;
         return;
