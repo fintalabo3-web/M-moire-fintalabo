@@ -1252,18 +1252,22 @@ function openSOS() {
 }
 
 async function sendSOS() {
-    const category = document.getElementById("sosCategory").value;
-    const description = document.getElementById("sosDescription").value.trim();
-    const location = document.getElementById("sosLocation").value.trim();
+    const category = document.getElementById("sosCategory")?.value || "";
+    const description = document.getElementById("sosDescription")?.value.trim() || "";
+    const location = document.getElementById("sosLocation")?.value.trim() || "";
     if (!category) return toast("Choisissez le type d'urgence");
-    if (!description) return toast("Décrivez l'urgence");
-    if (!location) return toast("Indiquez le lieu");
+    if (description.length < 5 || description.length > 1500) return toast("La description doit contenir entre 5 et 1 500 caractères.");
+    if (location.length < 2 || location.length > 180) return toast("Le lieu doit contenir entre 2 et 180 caractères.");
 
-    let query = db.from("providers").select("id,name,phone").eq("available", true).limit(1);
+    let query = db.from("providers").select("id,name").eq("available", true);
     if (category !== "Autre") query = query.eq("category", category);
-    const { data: candidates } = await query;
+    const { data: candidates, error: searchError } = await query.order("rating", { ascending: false, nullsFirst: false }).limit(1);
+    if (searchError) {
+        console.error("SOS provider search error", searchError);
+        return toast("Impossible de rechercher un prestataire. Vérifiez votre connexion.");
+    }
     const provider = candidates?.[0];
-    if (!provider) return toast("Aucun prestataire disponible pour cette urgence");
+    if (!provider) return toast("Aucun prestataire disponible pour cette urgence. Réessayez plus tard.");
 
     const { error } = await db.rpc("create_sos_request", {
         target_provider_id: provider.id,
@@ -1400,11 +1404,12 @@ async function loadMessages() {
         return;
     }
     box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
-    const { data, error } = await db.from("messages").select("*")
+    const { data, error } = await db.from("messages").select("id,request_id,sender_id,receiver_id,body,read,created_at")
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
         .order("created_at", { ascending: false }).limit(100);
     if (error) {
-        box.innerHTML = `<div class="empty-state"><p>Erreur</p></div>`;
+        console.error("Message list loading error", error);
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger vos conversations. Vérifiez votre connexion puis réessayez.</p></div>`;
         return;
     }
     if (!data?.length) {
@@ -1418,7 +1423,12 @@ async function loadMessages() {
         if (!map.has(otherId)) map.set(otherId, m);
     }
     const otherIds = [...map.keys()];
-    const { data: usersData } = await db.from("users").select("id,name").in("id", otherIds);
+    const { data: usersData, error: usersError } = await db.from("users").select("id,name").in("id", otherIds);
+    if (usersError) {
+        console.error("Conversation names loading error", usersError);
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger les noms des participants.</p></div>`;
+        return;
+    }
     const nameById = {};
     (usersData || []).forEach(u => { nameById[u.id] = u.name; });
 
@@ -1451,7 +1461,7 @@ async function refreshConversation() {
     const box = document.getElementById("conversationMessages");
     if (!box || !currentConversation || !user) return;
     const otherId = currentConversation.otherId;
-    let messageQuery = db.from("messages").select("*")
+    let messageQuery = db.from("messages").select("id,request_id,sender_id,receiver_id,body,read,created_at")
         .or(`and(sender_id.eq.${user.id},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${user.id})`);
 
     if (currentConversation.requestId) {
@@ -1461,7 +1471,8 @@ async function refreshConversation() {
     const { data, error } = await messageQuery
         .order("created_at", { ascending: true }).limit(100);
     if (error) {
-        box.innerHTML = `<div class="empty-state"><p>Erreur</p></div>`;
+        console.error("Conversation loading error", error);
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger cette conversation. Réessayez.</p></div>`;
         return;
     }
     if (!data?.length) {
@@ -1482,13 +1493,17 @@ async function sendMessage() {
     if (!user || !currentConversation) return toast("Erreur");
     const body = document.getElementById("messageInput")?.value.trim();
     if (!body) return toast("Écrivez un message");
+    if (body.length > 5000) return toast("Votre message ne doit pas dépasser 5 000 caractères.");
     if (!currentConversation.requestId) return toast("Conversation non liée à une demande");
     const { error } = await db.rpc("send_request_message", {
         target_request_id: currentConversation.requestId,
         target_receiver_id: currentConversation.otherId,
         new_body: body
     });
-    if (error) return toast("Erreur : " + error.message);
+    if (error) {
+        console.error("Message send error", error);
+        return toast("Envoi impossible. Vérifiez que la demande est toujours active puis réessayez.");
+    }
     document.getElementById("messageInput").value = "";
     await refreshConversation();
 }
