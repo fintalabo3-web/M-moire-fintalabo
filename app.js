@@ -1721,329 +1721,37 @@ async function displayAdminDashboard() {
     if (!user?.is_admin) {
         listBox.innerHTML = `<div class="empty-state"><p>Accès réservé</p></div>`;
         return;
-    }    listBox.innerHTML = "";
-    const [usersRes, providersRes, requestsRes, visitsRes] = await Promise.all([
-        db.from("users").select("id,role,suspended,is_moderator"),
-        db.from("providers").select("id"),
-        db.from("requests").select("id,status,is_sos"),
+    }
+    listBox.innerHTML = "";
+
+    // Comptages exacts côté base : ne pas dépendre de la limite de lignes REST.
+    const [usersRes, providersRes, requestsRes, pendingRes, sosRes, moderatorsRes, visitsRes] = await Promise.all([
+        db.from("users").select("id", { count: "exact", head: true }),
+        db.from("providers").select("id", { count: "exact", head: true }),
+        db.from("requests").select("id", { count: "exact", head: true }),
+        db.from("requests").select("id", { count: "exact", head: true }).eq("status", "envoyée"),
+        db.from("requests").select("id", { count: "exact", head: true }).eq("is_sos", true),
+        db.from("users").select("id", { count: "exact", head: true }).eq("is_moderator", true),
         db.from("site_visits").select("id", { count: "exact", head: true })
     ]);
-    const failedStats = [usersRes, providersRes, requestsRes, visitsRes].some(result => result.error);
-    if (failedStats) {
-        console.error("Chargement des statistiques administrateur incomplet", usersRes.error || providersRes.error || requestsRes.error || visitsRes.error);
+    const results = [usersRes, providersRes, requestsRes, pendingRes, sosRes, moderatorsRes, visitsRes];
+    const failed = results.find(result => result.error);
+    if (failed) {
+        console.error("Chargement des statistiques administrateur incomplet", failed.error);
         statsBox.innerHTML = '<div class="empty-state"><p>Statistiques momentanément indisponibles. Réessayez plus tard.</p></div>';
         return;
     }
-    const users = usersRes.data || [];
-    const requests = requestsRes.data || [];
+
+    const count = result => result.count || 0;
     statsBox.innerHTML = `
-        <div class="stat-card"><div class="number">${users.length}</div><div class="label">Utilisateurs</div></div>
-        <div class="stat-card"><div class="number">${(providersRes.data || []).length}</div><div class="label">Prestataires</div></div>
-        <div class="stat-card"><div class="number">${requests.length}</div><div class="label">Demandes</div></div>
-        <div class="stat-card"><div class="number">${requests.filter(r => r.status === "envoyée").length}</div><div class="label">En attente</div></div>
-        <div class="stat-card"><div class="number">${requests.filter(r => r.is_sos).length}</div><div class="label">SOS</div></div>
-        <div class="stat-card"><div class="number">${users.filter(u => u.is_moderator).length}</div><div class="label">Modérateurs</div></div>
-        <div class="stat-card"><div class="number">${visitsRes.count || 0}</div><div class="label">Visites enregistrées</div></div>`;
+        <div class="stat-card"><div class="number">${count(usersRes)}</div><div class="label">Utilisateurs</div></div>
+        <div class="stat-card"><div class="number">${count(providersRes)}</div><div class="label">Prestataires</div></div>
+        <div class="stat-card"><div class="number">${count(requestsRes)}</div><div class="label">Demandes</div></div>
+        <div class="stat-card"><div class="number">${count(pendingRes)}</div><div class="label">En attente</div></div>
+        <div class="stat-card"><div class="number">${count(sosRes)}</div><div class="label">SOS</div></div>
+        <div class="stat-card"><div class="number">${count(moderatorsRes)}</div><div class="label">Modérateurs</div></div>
+        <div class="stat-card"><div class="number">${count(visitsRes)}</div><div class="label">Visites enregistrées</div></div>`;
 }
-
-async function loadAdminUsers() {
-    if (!hasPermission("view_users")) return toast("Permission refusée");
-    const box = getAdminList();
-    if (!box) return;
-    const { data, error } = await db.from("users").select("*").order("created_at", { ascending: false }).limit(50);
-    if (error) {
-        console.error("Chargement des utilisateurs impossible", error);
-        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les utilisateurs.</p></div>';
-        return;
-    }
-    box.innerHTML = (data || []).map(u => `
-        <div class="admin-item">
-            <h4>${escapeHTML(u.name || "")} <span class="badge-role">${escapeHTML(u.role || "")}</span>
-            ${u.is_admin ? '<span class="badge-role">Admin</span>' : ""}
-            ${u.is_moderator ? '<span class="badge-role">Modo</span>' : ""}
-            ${u.suspended ? '<span class="badge-role badge-suspended">Suspendu</span>' : ""}</h4>
-            <p class="muted">${escapeHTML(u.phone || "")} · ${escapeHTML(u.city || "")}</p>
-            <div class="admin-actions">
-                ${hasPermission("suspend_user") ? `<button class="btn-secondary" onclick="toggleSuspendUser('${u.id}', ${!u.suspended})">${u.suspended ? "Réactiver" : "Suspendre"}</button>` : ""}
-            </div>
-        </div>`).join("") || `<div class="empty-state"><p>Aucun</p></div>`;
-}
-
-async function loadAdminProviders() {
-    if (!hasPermission("view_providers")) return toast("Permission refusée");
-    const box = getAdminList();
-    if (!box) return;
-    const { data, error } = await db.from("providers").select("id,name,category,city,verified,rating,created_at").order("created_at", { ascending: false }).limit(50);
-    if (error) {
-        console.error("Chargement des prestataires impossible", error);
-        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les prestataires.</p></div>';
-        return;
-    }
-    box.innerHTML = (data || []).map(p => `
-        <div class="admin-item">
-            <h4>${escapeHTML(p.name)} ${p.verified ? '<span class="badge-verified">✓</span>' : ""}</h4>
-            <p class="muted">${escapeHTML(p.category)} · ${escapeHTML(p.city || "")}</p>
-            <div class="admin-actions">
-                ${hasPermission("validate_provider") ? `
-                    <button class="btn-secondary" onclick="toggleVerifyProvider('${p.id}', ${!p.verified})">
-                        ${p.verified ? "Retirer vérifié" : "Valider"}
-                    </button>` : ""}
-            </div>
-        </div>`).join("") || `<div class="empty-state"><p>Aucun</p></div>`;
-}
-
-async function loadAdminSOSRequests() {
-    if (!hasPermission("manage_sos")) return toast("Permission refusée");
-    const box = getAdminList();
-    if (!box) return;
-    box.innerHTML = '<div class="empty-state"><p>Chargement des urgences SOS…</p></div>';
-    const { data, error } = await db.rpc("staff_list_sos_cases");
-    if (error) {
-        console.error("Chargement des urgences SOS impossible", error);
-        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les urgences SOS.</p></div>';
-        return;
-    }
-    if (!data?.length) {
-        box.innerHTML = '<div class="empty-state"><p>Aucune urgence SOS enregistrée.</p></div>';
-        return;
-    }
-    const labels = {
-        nouvelle: "Nouvelle",
-        en_cours: "Prise en charge",
-        résolue: "Résolue",
-        classée_sans_suite: "Classée sans suite"
-    };
-    box.innerHTML = data.map(r => {
-        const status = r.case_status || "nouvelle";
-        const actions = [];
-        if (status === "nouvelle") actions.push(`<button class="btn-primary" onclick="updateSOSCase('${r.id}','en_cours')">Prendre en charge</button>`);
-        if (status === "en_cours") {
-            actions.push(`<button class="btn-primary" onclick="updateSOSCase('${r.id}','résolue')">Marquer résolue</button>`);
-            actions.push(`<button class="btn-secondary" onclick="updateSOSCase('${r.id}','classée_sans_suite')">Classer sans suite</button>`);
-        }
-        if (status === "résolue" || status === "classée_sans_suite") {
-            actions.push('<span class="badge-role">Traitement clôturé</span>');
-        }
-        actions.push(`<button class="btn-secondary" onclick="loadAdminSOSHistory('${r.id}')">Historique</button>`);
-        return `
-        <article class="admin-item">
-            <h4>${escapeHTML(r.category || "Urgence")} <span class="badge-suspended">SOS</span></h4>
-            <p class="muted">${escapeHTML(r.client_name || "Client")} · ${escapeHTML(r.client_phone || "")}</p>
-            <p class="muted">${escapeHTML(r.location || "Lieu non précisé")} · Demande : ${escapeHTML(r.request_status || "")}</p>
-            <p>${escapeHTML(r.description || "")}</p>
-            <p class="muted">Prestataire : ${escapeHTML(r.provider_name || "Non attribué")} · ${r.created_at ? new Date(r.created_at).toLocaleString("fr-FR") : ""}</p>
-            <p><strong>Suivi SOS : ${escapeHTML(labels[status] || status)}</strong></p>
-            <p class="muted">Responsable : ${escapeHTML(r.handled_by_name || "Non attribué")} · Mise à jour : ${r.updated_at ? new Date(r.updated_at).toLocaleString("fr-FR") : "—"}</p>
-            ${r.case_note ? `<p>Dernière note : ${escapeHTML(r.case_note)}</p>` : ""}
-            <div class="admin-actions">${actions.join("")}</div>
-        </article>`;
-    }).join("");
-}
-
-async function updateSOSCase(requestId, nextStatus) {
-    if (!hasPermission("manage_sos")) return toast("Permission refusée");
-    const labels = { en_cours: "prise en charge", résolue: "résolue", classée_sans_suite: "classée sans suite" };
-    if (!labels[nextStatus]) return toast("Action SOS invalide.");
-    const note = prompt("Note de suivi (facultative, 1 000 caractères maximum) :");
-    if (note === null) return;
-    if (note.length > 1000) return toast("La note ne doit pas dépasser 1 000 caractères.");
-    const { error } = await db.rpc("staff_update_sos_case", {
-        target_request_id: requestId,
-        new_case_status: nextStatus,
-        new_note: note.trim() || null
-    });
-    if (error) {
-        console.error("Mise à jour SOS impossible", error);
-        return toast("Mise à jour impossible : " + error.message);
-    }
-    toast("Urgence " + labels[nextStatus] + ".");
-    loadAdminSOSRequests();
-}
-
-async function loadAdminSOSHistory(requestId) {
-    if (!hasPermission("manage_sos")) return toast("Permission refusée");
-    const box = getAdminList();
-    if (!box) return;
-    box.innerHTML = '<div class="empty-state"><p>Chargement de l’historique…</p></div>';
-    const { data, error } = await db.rpc("staff_list_sos_history", { target_request_id: requestId });
-    if (error) {
-        console.error("Historique SOS impossible", error);
-        box.innerHTML = '<div class="empty-state"><p>Impossible de charger l’historique.</p><button class="btn-secondary" onclick="loadAdminSOSRequests()">Retour aux urgences</button></div>';
-        return;
-    }
-    const labels = { en_cours: "Prise en charge", résolue: "Résolue", classée_sans_suite: "Classée sans suite" };
-    box.innerHTML = `
-        <div class="admin-item">
-            <h3>Historique de l’urgence SOS</h3>
-            <button class="btn-secondary" onclick="loadAdminSOSRequests()">Retour aux urgences</button>
-        </div>
-        ${(data || []).map(e => `
-            <article class="admin-item">
-                <h4>${escapeHTML(e.actor_phone || "Membre du personnel")}</h4>
-                <p class="muted">${e.created_at ? new Date(e.created_at).toLocaleString("fr-FR") : ""}</p>
-                <p>${escapeHTML(labels[e.new_status] || e.action || "Intervention")}</p>
-                ${e.previous_status ? `<p class="muted">Avant : ${escapeHTML(labels[e.previous_status] || e.previous_status)}</p>` : ""}
-                ${e.note ? `<p>${escapeHTML(e.note)}</p>` : ""}
-            </article>`).join("") || '<div class="empty-state"><p>Aucune intervention enregistrée.</p></div>'}`;
-}
-
-async function loadAdminRequests() {
-    if (!hasPermission("view_requests")) return toast("Permission refusée");
-    const box = getAdminList();
-    if (!box) return;
-    const { data, error } = await db.from("requests").select("*").order("created_at", { ascending: false }).limit(50);
-    if (error) {
-        console.error("Chargement des demandes administrateur impossible", error);
-        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les demandes.</p></div>';
-        return;
-    }
-    box.innerHTML = (data || []).map(r => `
-        <div class="admin-item">
-            <h4>${escapeHTML(r.client_name || "")} → ${escapeHTML(r.provider_name || "")}</h4>
-            <p class="muted">${escapeHTML(r.category || "")} · ${escapeHTML(r.status || "")}${r.is_sos ? " · SOS" : ""}</p>
-            <p style="font-size:0.88rem;margin-top:4px;">${escapeHTML(r.description || "")}</p>
-        </div>`).join("") || `<div class="empty-state"><p>Aucune</p></div>`;
-}
-
-async function loadAdminModerators() {
-    if (!user?.is_admin) return toast("Réservé au propriétaire");
-    const box = getAdminList();
-    if (!box) return;
-    const { data, error } = await db.from("users").select("*").eq("is_moderator", true);
-    if (error) {
-        console.error("Chargement des modérateurs impossible", error);
-        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les modérateurs.</p></div>';
-        return;
-    }
-    box.innerHTML = `
-        <div class="card" style="margin-bottom:10px;">
-            <h3 style="margin-bottom:8px;">Ajouter un modérateur</h3>
-            <input id="modPhone" type="tel" placeholder="64 00 00 00">
-            <button class="btn-primary full" style="margin-top:10px;" onclick="promoteModerator()">Nommer</button>
-        </div>
-        ${(data || []).map(m => `
-            <div class="admin-item">
-                <h4>${escapeHTML(m.name || "")}</h4>
-                <p class="muted">${escapeHTML(m.phone || "")}</p>
-                <div class="admin-actions">
-                    <button class="btn-secondary" onclick="editModeratorPermissions('${m.id}')">Permissions</button>
-                    <button class="btn-secondary" style="color:#B91C1C;" onclick="demoteModerator('${m.id}')">Retirer</button>
-                </div>
-            </div>`).join("") || `<div class="empty-state"><p>Aucun modérateur</p></div>`}`;
-}
-
-async function promoteModerator() {
-    if (!user?.is_admin) return;
-    const digits = normalizePhone(document.getElementById("modPhone").value).slice(-8);
-    if (digits.length !== 8) return toast("8 chiffres requis");
-    const { data: all } = await db.from("users").select("id,phone");
-    const match = (all || []).find(u => normalizePhone(u.phone).slice(-8) === digits);
-    if (!match) return toast("Utilisateur introuvable");
-    const { error } = await db.rpc("admin_update_user", { target_user_id: match.id, new_is_moderator: true, new_permissions: DEFAULT_MOD_PERMISSIONS, new_suspended: null });
-    if (error) return toast("Erreur : " + error.message);
-    toast("Modérateur ajouté");
-    loadAdminModerators();
-}
-
-async function demoteModerator(userId) {
-    if (!user?.is_admin) return;
-    const { error } = await db.rpc("admin_update_user", { target_user_id: userId, new_is_moderator: false, new_permissions: null, new_suspended: null });
-    if (error) return toast("Erreur : " + error.message);
-    toast("Retiré");
-    loadAdminModerators();
-}
-
-async function editModeratorPermissions(userId) {
-    if (!user?.is_admin) return;
-    const { data } = await db.from("users").select("*").eq("id", userId).maybeSingle();
-    if (!data) return;
-    const p = data.permissions || DEFAULT_MOD_PERMISSIONS;
-    getAdminList().innerHTML = `
-        <div class="card">
-            <h3 style="margin-bottom:10px;">Permissions — ${escapeHTML(data.name || data.phone)}</h3>
-            ${Object.keys(DEFAULT_MOD_PERMISSIONS).map(key => `
-                <label style="display:flex;align-items:center;gap:8px;margin:6px 0;">
-                    <input type="checkbox" id="perm_${key}" ${p[key] ? "checked" : ""}>
-                    <span>${key}</span>
-                </label>`).join("")}
-            <button class="btn-primary full" style="margin-top:12px;" onclick="saveModeratorPermissions('${userId}')">Enregistrer</button>
-            <button class="btn-secondary full" style="margin-top:8px;" onclick="loadAdminModerators()">Retour</button>
-        </div>`;
-}
-
-async function saveModeratorPermissions(userId) {
-    if (!user?.is_admin) return;
-    const permissions = {};
-    Object.keys(DEFAULT_MOD_PERMISSIONS).forEach(key => {
-        permissions[key] = !!document.getElementById("perm_" + key)?.checked;
-    });
-    const { error } = await db.rpc("admin_update_user", { target_user_id: userId, new_is_moderator: true, new_permissions: permissions, new_suspended: null });
-    if (error) return toast("Erreur : " + error.message);
-    toast("Permissions mises à jour");
-    loadAdminModerators();
-}
-
-async function toggleSuspendUser(userId, suspend) {
-    if (!hasPermission("suspend_user")) return toast("Permission refusée");
-    const { error } = await db.rpc("staff_suspend_user", { target_user_id: userId, new_suspended: !!suspend });
-    if (error) return toast("Erreur : " + error.message);
-    toast(suspend ? "Suspendu" : "Réactivé");
-    loadAdminUsers();
-}
-
-async function toggleVerifyProvider(providerId, verify) {
-    if (!hasPermission("validate_provider")) return toast("Permission refusée");
-    const { error } = await db.rpc("admin_set_provider_verified", {
-        target_provider_id: providerId,
-        new_verified: !!verify
-    });
-    if (error) return toast("Erreur : " + error.message);
-    toast(verify ? "Prestataire vérifié" : "Badge retiré");
-    loadAdminProviders();
-}
-
-async function loadSubscriptionRequests() {
-    if (!user?.is_admin) return toast("Réservé au propriétaire");
-    const box = getAdminList();
-    const { data, error } = await db.rpc("admin_list_subscription_requests");
-    if (error) return toast("Impossible de charger les demandes d’abonnement.");
-    if (!data?.length) {
-        box.innerHTML = `<div class="empty-state"><p>Aucune demande</p></div>`;
-        return;
-    }
-    box.innerHTML = data.map(p => `
-        <div class="admin-item">
-            <h4>${escapeHTML(p.name)}</h4>
-            <p class="muted">${escapeHTML(p.category)} · ${escapeHTML(p.city || "")}</p>
-            <p class="muted">Plan : ${escapeHTML(p.subscription_requested_plan || "mensuel")}</p>
-            <div class="admin-actions">
-                <button class="btn-primary" onclick="activateSubscription('${p.id}')">Activer</button>
-                <button class="btn-secondary" onclick="clearSubscriptionRequest('${p.id}')">Ignorer</button>
-            </div>
-        </div>`).join("");
-}
-
-async function activateSubscription(providerId) {
-    if (!user?.is_admin) return;
-    const { error } = await db.rpc("admin_activate_subscription", {
-        target_provider_id: providerId
-    });
-    if (error) return toast("Erreur : " + error.message);
-    toast("Abonnement activé");
-    loadSubscriptionRequests();
-}
-
-async function clearSubscriptionRequest(providerId) {
-    if (!user?.is_admin) return;
-    const { error } = await db.rpc("admin_clear_subscription_request", {
-        target_provider_id: providerId
-    });
-    if (error) return toast("Erreur : " + error.message);
-    toast("Ignorée");
-    loadSubscriptionRequests();
-}
-
-
 /* ========== COMMUNAUTÉ, IDÉES, FAVORIS ET SUPPORT ========== */
 async function loadIdeas(){
  const composer=document.getElementById("ideaComposer"),list=document.getElementById("ideasList");if(!composer||!list)return;
