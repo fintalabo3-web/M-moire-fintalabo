@@ -362,7 +362,8 @@ async function register() {
 
     const email = phoneToEmail(phone);
     const { data, error } = await db.auth.signUp({ email, password });
-    if (error) return toast("Erreur : " + error.message);
+    if (error) console.error("Request creation failed:", error);
+        return toast("Impossible d’envoyer la demande. Vérifiez votre connexion et réessayez.");
     if (!data.user) return toast("Création du compte échouée.");
 
     const referralCode = await generateUniqueReferralCode(name);
@@ -1183,7 +1184,7 @@ async function acceptRequest(requestId) {
     const { error } = await db.rpc("accept_service_request", {
         target_request_id: requestId
     });
-    if (error) return toast("Erreur : " + error.message);
+    if (error) { console.error("Request acceptance failed:", error); return toast("Impossible d’accepter cette demande. Actualisez la page et réessayez."); }
     toast("Demande acceptée");
     displayReceivedRequests();
 }
@@ -1193,7 +1194,7 @@ async function markRequestCompleted(requestId) {
     const { error } = await db.rpc("complete_service_request", {
         target_request_id: requestId
     });
-    if (error) return toast("Erreur : " + error.message);
+    if (error) { console.error("Request completion failed:", error); return toast("Impossible de terminer cette demande. Actualisez la page et réessayez."); }
     toast("Marquée terminée");
     displayReceivedRequests();
 }
