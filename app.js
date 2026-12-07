@@ -682,7 +682,9 @@ async function openPublicProfile(providerId) {
         <div class="card"><h3 style="margin-bottom:6px;">Avis</h3>${reviewsHtml}</div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button class="btn-secondary full" onclick="toggleFavoriteProvider(&quot;${p.id}&quot;)">${favoriteEntry ? "♥ Retirer des favoris" : "♡ Ajouter aux favoris"}</button>
-            <button class="btn-primary full" onclick="startRequest('${p.id}')">Demander un service</button>
+            ${p.available
+                ? `<button class="btn-primary full" onclick="startRequest('${p.id}')">Demander un service</button>`
+                : `<button class="btn-primary full" disabled aria-disabled="true">Prestataire indisponible</button>`}
             <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="tel:${normalizePhone(p.phone)}">Appeler</a>
             <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="https://wa.me/226${phoneDigits}" target="_blank" rel="noopener">WhatsApp</a>
         </div>`;
@@ -696,6 +698,10 @@ function startRequest(providerId) {
         return;
     }
     openPublicProfile(providerId).then(() => {
+        if (!currentProvider?.available) {
+            toast("Ce prestataire est actuellement indisponible.");
+            return;
+        }
         const info = document.getElementById("requestProviderInfo");
         if (info && currentProvider) {
             info.innerHTML = `<strong>${escapeHTML(currentProvider.name)}</strong><br><span class="muted">${escapeHTML(currentProvider.category)}</span>`;
