@@ -836,11 +836,12 @@ async function openEditProvider() {
 
     const preview = document.getElementById("provPhotoPreview");
     if (preview) {
-        if (existing?.photo_url) {
-            preview.src = existing.photo_url;
+        const safePhotoUrl = safeHttpUrl(existing?.photo_url);
+        if (safePhotoUrl) {
+            preview.src = safePhotoUrl;
             preview.style.display = "block";
         } else {
-            preview.src = "";
+            preview.removeAttribute("src");
             preview.style.display = "none";
         }
     }
@@ -1436,12 +1437,16 @@ async function loadMessages() {
         if (window.lucide) lucide.createIcons();
         return;
     }
+    // Une conversation est liée à un participant ET à une demande.
+    // Ne pas fusionner plusieurs demandes avec le même prestataire/client.
     const map = new Map();
     for (const m of data) {
         const otherId = m.sender_id === user.id ? m.receiver_id : m.sender_id;
-        if (!map.has(otherId)) map.set(otherId, m);
+        const conversationKey = `${otherId}:${m.request_id || "none"}`;
+        if (!map.has(conversationKey)) map.set(conversationKey, { otherId, last: m });
     }
-    const otherIds = [...map.keys()];
+    const conversations = [...map.values()];
+    const otherIds = [...new Set(conversations.map(c => c.otherId))];
     const { data: usersData, error: usersError } = await db.from("users").select("id,name").in("id", otherIds);
     if (usersError) {
         console.error("Conversation names loading error", usersError);
@@ -1451,14 +1456,15 @@ async function loadMessages() {
     const nameById = {};
     (usersData || []).forEach(u => { nameById[u.id] = u.name; });
 
-    box.innerHTML = otherIds.map(otherId => {
-        const last = map.get(otherId);
+    box.innerHTML = conversations.map(({ otherId, last }) => {
         const name = nameById[otherId] || "Utilisateur";
         const preview = last.body.length > 40 ? last.body.slice(0, 40) + "…" : last.body;
         const encodedName = encodeInlineArg(name);
+        const conversationLabel = last.request_id ? "Conversation liée à une demande" : "Conversation";
         return `<div class="card" style="cursor:pointer;"
             onclick="openConversation('${otherId}',decodeURIComponent('${encodedName}'),${last.request_id ? `'${last.request_id}'` : "null"})">
             <h3 style="margin-bottom:4px;">${escapeHTML(name)}</h3>
+            <p class="muted" style="font-size:0.75rem;">${conversationLabel}</p>
             <p class="muted" style="font-size:0.85rem;">${escapeHTML(preview)}</p>
         </div>`;
     }).join("");
