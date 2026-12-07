@@ -353,7 +353,12 @@ async function register() {
     const referral = document.getElementById("registerReferral").value.trim().toUpperCase();
 
     if (!name || !phone || !city || !password) return toast("Veuillez remplir tous les champs.");
+    if (name.length > 100 || city.length > 100) return toast("Nom ou ville trop long.");
+    const phoneDigits = normalizePhone(phone);
+    if (phoneDigits.length < 8 || phoneDigits.length > 15) return toast("Vérifiez le numéro de téléphone (8 à 15 chiffres).");
+    if (!["client", "provider"].includes(role)) return toast("Type de compte invalide.");
     if (password.length < 6) return toast("Mot de passe : 6 caractères minimum.");
+    if (referral.length > 30) return toast("Code de parrainage invalide.");
 
     const email = phoneToEmail(phone);
     const { data, error } = await db.auth.signUp({ email, password });
@@ -857,9 +862,18 @@ async function saveProviderProfile() {
     const photoInput = document.getElementById("provPhotoInput");
 
     if (!name || !category || !city) return toast("Champs obligatoires manquants");
+    if (name.length > 100 || city.length > 100 || district.length > 100) return toast("Nom, ville ou quartier trop long.");
+    if (description.length > 3000) return toast("La description ne doit pas dépasser 3 000 caractères.");
     if (category === "Autre métier") {
         if (!customCategory) return toast("Précisez votre métier");
+        if (customCategory.length > 80) return toast("Le nom du métier est trop long.");
         category = customCategory;
+    }
+    if (priceRaw && (!Number.isFinite(Number(priceRaw)) || Number(priceRaw) < 0)) {
+        return toast("Saisissez un tarif valide ou laissez le champ vide.");
+    }
+    if (!["forfait", "heure", "jour", "mois", "devis"].includes(priceUnit)) {
+        return toast("Unité de tarif invalide.");
     }
 
     let photoUrl = null;
@@ -870,25 +884,15 @@ async function saveProviderProfile() {
             photoUrl = await uploadProviderFile(file, "profile");
         } catch (e) {
             console.error(e);
-            return toast("Erreur upload photo");
+            return toast(e?.message || "Erreur lors de l'envoi de la photo.");
         }
     }
 
-    const { data: existing } = await db.rpc("get_my_provider_private");
-
-    const providerData = {
-        user_id: user.id,
-        name,
-        category,
-        city,
-        district: district || null,
-        description: description || null,
-        available,
-        phone: user.phone,
-        price: priceRaw ? Number(priceRaw) : null,
-        price_unit: priceUnit,
-        photo_url: photoUrl || existing?.photo_url || null
-    };
+    const { data: existing, error: existingError } = await db.rpc("get_my_provider_private");
+    if (existingError) {
+        console.error(existingError);
+        return toast("Impossible de vérifier votre profil. Réessayez.");
+    }
 
     let error;
     let savedId = existing?.id || null;
