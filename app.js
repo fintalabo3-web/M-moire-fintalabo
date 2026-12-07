@@ -1106,16 +1106,26 @@ async function displayReceivedRequests() {
             <button class="btn-primary" style="margin-top:12px;" onclick="showPage('login')">Se connecter</button></div>`;
         return;
     }
-    const { data: myProvider } = await db.rpc("get_my_provider_private");
+    box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
+    const { data: myProvider, error: providerError } = await db.rpc("get_my_provider_private");
+    if (providerError) {
+        console.error("Chargement du profil prestataire impossible :", providerError);
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger votre profil prestataire. Réessayez.</p></div>`;
+        return;
+    }
     if (!myProvider) {
         box.innerHTML = `<div class="empty-state"><p>Complétez votre profil prestataire</p></div>`;
         return;
     }
-    box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
     const [assignedRes, sosRes] = await Promise.all([
         db.from("requests").select("*").eq("provider_id", myProvider.id).order("created_at", { ascending: false }),
         db.from("requests").select("*").is("provider_id", null).eq("is_sos", true).eq("category", myProvider.category).order("created_at", { ascending: false })
     ]);
+    if (assignedRes.error || sosRes.error) {
+        console.error("Chargement des demandes reçues impossible :", assignedRes.error || sosRes.error);
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger les demandes. Vérifiez votre connexion puis réessayez.</p></div>`;
+        return;
+    }
     const data = [...(assignedRes.data || []), ...(sosRes.data || [])]
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     if (!data.length) {
