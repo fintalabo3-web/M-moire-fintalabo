@@ -1770,6 +1770,31 @@ async function loadAdminProviders() {
         </div>`).join("") || `<div class="empty-state"><p>Aucun</p></div>`;
 }
 
+async function loadAdminSOSRequests() {
+    if (!hasPermission("manage_sos")) return toast("Permission refusée");
+    const box = getAdminList();
+    if (!box) return;
+    box.innerHTML = '<div class="empty-state"><p>Chargement des urgences SOS…</p></div>';
+    const { data, error } = await db.rpc("staff_list_sos_requests");
+    if (error) {
+        console.error("Chargement des urgences SOS impossible", error);
+        box.innerHTML = '<div class="empty-state"><p>Impossible de charger les urgences SOS.</p></div>';
+        return;
+    }
+    if (!data?.length) {
+        box.innerHTML = '<div class="empty-state"><p>Aucune urgence SOS enregistrée.</p></div>';
+        return;
+    }
+    box.innerHTML = data.map(r => `
+        <article class="admin-item">
+            <h4>${escapeHTML(r.category || "Urgence")} <span class="badge-suspended">SOS</span></h4>
+            <p class="muted">${escapeHTML(r.client_name || "Client")} · ${escapeHTML(r.client_phone || "")}</p>
+            <p class="muted">${escapeHTML(r.location || "Lieu non précisé")} · ${escapeHTML(r.status || "")}</p>
+            <p>${escapeHTML(r.description || "")}</p>
+            <p class="muted">Prestataire : ${escapeHTML(r.provider_name || "Non attribué")} · ${r.created_at ? new Date(r.created_at).toLocaleString("fr-FR") : ""}</p>
+        </article>`).join("");
+}
+
 async function loadAdminRequests() {
     if (!hasPermission("view_requests")) return toast("Permission refusée");
     const box = getAdminList();
