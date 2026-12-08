@@ -653,7 +653,10 @@ async function openPublicProfile(providerId) {
     const priceText = p.price
         ? `${Number(p.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(p.price_unit || "forfait")}`
         : null;
-    const phoneDigits = normalizePhone(p.phone).slice(-8);
+    let phoneDigits = normalizePhone(p.phone);
+    if (phoneDigits.startsWith("00226") && phoneDigits.length === 13) phoneDigits = phoneDigits.slice(2);
+    if (phoneDigits.length === 8) phoneDigits = "226" + phoneDigits;
+    if (!/^226\\d{8}$/.test(phoneDigits)) phoneDigits = "";
 
     const servicesHtml = services.length
         ? services.map(s => `
@@ -705,8 +708,10 @@ async function openPublicProfile(providerId) {
             ${p.available
                 ? `<button class="btn-primary full" onclick="startRequest('${p.id}')">Demander un service</button>`
                 : `<button class="btn-primary full" disabled aria-disabled="true">Prestataire indisponible</button>`}
-            <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="tel:${normalizePhone(p.phone)}">Appeler</a>
-            <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="https://wa.me/226${phoneDigits}" target="_blank" rel="noopener">WhatsApp</a>
+            ${phoneDigits ? `
+                <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="tel:+${phoneDigits}">Appeler</a>
+                <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="https://wa.me/${phoneDigits}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            ` : '<p class="muted" style="text-align:center;">Coordonnées téléphoniques non disponibles</p>'}
         </div>`;
     if (window.lucide) lucide.createIcons();
 }
@@ -730,6 +735,9 @@ function startRequest(providerId) {
         document.getElementById("requestLocation").value = "";
         document.getElementById("requestDate").value = "";
         showPage("request");
+    }).catch(error => {
+        console.error("Ouverture du formulaire de demande impossible", error);
+        toast("Impossible d'ouvrir ce profil. Réessayez.");
     });
 }
 
@@ -739,6 +747,9 @@ async function sendRequest() {
     const location = document.getElementById("requestLocation").value.trim();
     const dateWanted = document.getElementById("requestDate").value.trim();
     if (!description) return toast("Décrivez votre besoin");
+    if (description.length > 3000) return toast("Votre description ne doit pas dépasser 3 000 caractères.");
+    if (location.length > 200) return toast("Le lieu ne doit pas dépasser 200 caractères.");
+    if (dateWanted.length > 100) return toast("La date souhaitée ne doit pas dépasser 100 caractères.");
 
     const { error } = await db.rpc("create_service_request", {
         target_provider_id: currentProvider.id,
@@ -749,7 +760,7 @@ async function sendRequest() {
 
     if (error) {
         console.error(error);
-        return toast("Erreur : " + error.message);
+        return toast("Impossible d’envoyer la demande. Vérifiez les informations et réessayez.");
     }
 
     const summary = document.getElementById("requestSummary");
@@ -1879,7 +1890,7 @@ async function toggleFavoriteProvider(providerId) {
     const result = existing
         ? await db.from("favorites").delete().eq("user_id", user.id).eq("provider_id", providerId)
         : await db.from("favorites").insert({ user_id: user.id, provider_id: providerId });
-    if (result.error) return toast("Modification impossible : " + result.error.message);
+    if (result.error) { console.error("Modification du favori impossible", result.error); return toast("Impossible de modifier ce favori. Réessayez."); }
     toast(existing ? "Prestataire retiré des favoris." : "Prestataire ajouté aux favoris.");
     await openPublicProfile(providerId);
 }
