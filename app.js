@@ -17,6 +17,8 @@ let onlyVerified = false;
 let nearbyUserLocation = null;
 let sortByDistance = false;
 let editingProviderId = null;
+let providerProfileCoordinates = null;
+let providerProfileLocationChanged = false;
 let editingServiceId = null;
 let myRequestsCache = {};
 let reviewTargetRequestId = null;
@@ -1197,6 +1199,38 @@ function toggleCustomCategory() {
     box.style.display = select.value === "Autre métier" ? "block" : "none";
 }
 
+function updateProviderLocationStatus(message) {
+    const status = document.getElementById("providerLocationStatus");
+    if (status) status.textContent = message;
+}
+
+function requestProviderProfileLocation() {
+    if (!navigator.geolocation) {
+        updateProviderLocationStatus("La géolocalisation n'est pas disponible. Vous pouvez continuer sans position.");
+        return;
+    }
+    updateProviderLocationStatus("Recherche de votre position…");
+    navigator.geolocation.getCurrentPosition(position => {
+        providerProfileCoordinates = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+        };
+        providerProfileLocationChanged = true;
+        updateProviderLocationStatus("Position détectée. Appuyez sur « Enregistrer mon profil » pour l'ajouter à votre fiche.");
+    }, error => {
+        const message = error.code === 1
+            ? "Autorisation refusée. Vous pouvez continuer sans enregistrer votre position."
+            : "Position indisponible. Vérifiez les réglages de localisation ou réessayez.";
+        updateProviderLocationStatus(message);
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 });
+}
+
+function clearProviderProfileLocation() {
+    providerProfileCoordinates = null;
+    providerProfileLocationChanged = true;
+    updateProviderLocationStatus("La position sera retirée de votre fiche après l'enregistrement.");
+}
+
 async function openEditProvider() {
     if (!user) {
         toast("Connectez-vous");
@@ -1219,6 +1253,13 @@ async function openEditProvider() {
     document.getElementById("provCustomCategory").value = isCustom ? existing.category : "";
     document.getElementById("provCity").value = existing?.city || user.city || "";
     document.getElementById("provDistrict").value = existing?.district || "";
+    providerProfileCoordinates = existing?.latitude != null && existing?.longitude != null
+        ? { latitude: Number(existing.latitude), longitude: Number(existing.longitude) }
+        : null;
+    providerProfileLocationChanged = false;
+    updateProviderLocationStatus(providerProfileCoordinates
+        ? "Une position est déjà enregistrée pour votre fiche."
+        : "Aucune position enregistrée. Cette étape est facultative.");
     document.getElementById("provDescription").value = existing?.description || "";
     document.getElementById("provAvailable").checked = existing?.available !== false;
     document.getElementById("provPrice").value = existing?.price ?? "";
@@ -1337,6 +1378,19 @@ async function saveProviderProfile() {
 
         if (!error) {
             user.role = "provider";
+        }
+    }
+
+    if (providerProfileLocationChanged && savedId) {
+        const { error: locationError } = await db.rpc("set_my_provider_location", {
+            new_latitude: providerProfileCoordinates?.latitude ?? null,
+            new_longitude: providerProfileCoordinates?.longitude ?? null
+        });
+        if (locationError) {
+            console.error("Enregistrement de la position impossible :", locationError);
+            toast("Profil enregistré, mais la position n'a pas pu être sauvegardée. Vous pourrez réessayer.");
+        } else {
+            providerProfileLocationChanged = false;
         }
     }
 
