@@ -1033,30 +1033,74 @@ async function loadGalleryManager(providerId) {
         </div>`;
 }
 
+function getProviderPhotoStoragePath(publicUrl) {
+    try {
+        const url = new URL(String(publicUrl || ""));
+        if (url.origin !== SUPABASE_URL) return null;
+        const prefix = "/storage/v1/object/public/provider-photos/";
+        if (!url.pathname.startsWith(prefix)) return null;
+        const path = url.pathname.slice(prefix.length).split("/").map(segment => decodeURIComponent(segment)).join("/");
+        if (!path || path.startsWith("/") || path.split("/")[0] !== user?.id) return null;
+        return path;
+    } catch {
+        return null;
+    }
+}
+
 async function addGalleryPhoto() {
     if (!editingProviderId) return toast("Enregistrez d'abord le profil");
     const file = document.getElementById("galleryInput")?.files?.[0];
     if (!file) return toast("Choisissez une photo");
+    let uploadedUrl = null;
     try {
         toast("Upload...");
-        const url = await uploadProviderFile(file, "gallery");
-        if (!url) return toast("Erreur upload");
-        const { error } = await db.rpc("add_gallery_photo", { new_provider_id: editingProviderId, new_photo_url: url, new_caption: null });
-        if (error) return toast("Erreur enregistrement");
+        uploadedUrl = await uploadProviderFile(file, "gallery");
+        if (!uploadedUrl) return toast("Erreur upload");
+        const { error } = await db.rpc("add_gallery_photo", { new_provider_id: editingProviderId, new_photo_url: uploadedUrl, new_caption: null });
+        if (error) {
+            const path = getProviderPhotoStoragePath(uploadedUrl);
+            if (path) {
+                const cleanup = await db.storage.from("provider-photos").remove([path]);
+                if (cleanup.error) console.warn("Nettoyage du fichier galerie impossible", cleanup.error);
+            }
+            console.error("Enregistrement galerie impossible", error);
+            return toast("Impossible d’enregistrer la photo. Réessayez.");
+        }
         toast("Photo ajoutée");
-        loadGalleryManager(editingProviderId);
+        await loadGalleryManager(editingProviderId);
     } catch (e) {
-        console.error(e);
-        toast("Erreur upload");
+        console.error("Ajout galerie impossible", e);
+        if (uploadedUrl) {
+            const path = getProviderPhotoStoragePath(uploadedUrl);
+            if (path) {
+                const cleanup = await db.storage.from("provider-photos").remove([path]);
+                if (cleanup.error) console.warn("Nettoyage du fichier galerie impossible", cleanup.error);
+            }
+        }
+        toast("Erreur lors de l’ajout de la photo.");
     }
 }
 
 async function deleteGalleryPhoto(galleryId) {
     if (!confirm("Supprimer cette photo ?")) return;
+    const { data: photo, error: readError } = await db.from("gallery")
+        .select("photo_url").eq("id", galleryId).maybeSingle();
+    if (readError) {
+        console.error("Lecture de la photo galerie impossible", readError);
+        return toast("Impossible de vérifier cette photo. Réessayez.");
+    }
     const { error } = await db.rpc("delete_gallery_photo", { target_gallery_id: galleryId });
-    if (error) return toast("Erreur suppression");
-    toast("Supprimée");
-    loadGalleryManager(editingProviderId);
+    if (error) {
+        console.error("Suppression galerie impossible", error);
+        return toast("Impossible de supprimer cette photo. Réessayez.");
+    }
+    const path = getProviderPhotoStoragePath(photo?.photo_url);
+    if (path) {
+        const cleanup = await db.storage.from("provider-photos").remove([path]);
+        if (cleanup.error) console.warn("Photo retirée de la galerie, mais fichier non nettoyé", cleanup.error);
+    }
+    toast("Photo supprimée.");
+    await loadGalleryManager(editingProviderId);
 }
 
 async function loadServicesManager(providerId) {
