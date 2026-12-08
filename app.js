@@ -2707,7 +2707,7 @@ db.auth.onAuthStateChange((event) => {
     const activePage = document.querySelector(".page.active");
     const privatePages = new Set([
         "account", "dashboard", "receivedRequests", "messages",
-        "conversation", "request", "requestSent", "myRequests",
+        "conversation", "notifications", "request", "requestSent", "myRequests",
         "favorites", "editProvider", "adminDashboard", "modDashboard"
     ]);
     if (activePage && privatePages.has(activePage.id)) {
