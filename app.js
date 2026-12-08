@@ -19,6 +19,7 @@ let sortByDistance = false;
 let editingProviderId = null;
 let providerProfileCoordinates = null;
 let providerProfileLocationChanged = false;
+let providerDistanceById = new Map();
 let editingServiceId = null;
 let myRequestsCache = {};
 let reviewTargetRequestId = null;
@@ -385,7 +386,7 @@ async function searchProvidersFromHome() {
     const count = document.getElementById("providerResultsCount");
     if (count) count.textContent = "";
 
-    const providerFields = "id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json";
+    const providerFields = "id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,availability_json";
     const searchableFields = ["name", "category", "city", "district", "description"];
 
     try {
@@ -415,6 +416,7 @@ async function searchProvidersFromHome() {
             return verified || (Number(b.completed_requests) || 0) - (Number(a.completed_requests) || 0);
         });
 
+        if (sortByDistance) await refreshProviderDistances();
         data = sortProvidersByDistance(data);
         if (count) count.textContent = `${data.length} prestataire${data.length > 1 ? "s" : ""} trouvé${data.length > 1 ? "s" : ""}`;
         if (!data.length) {
@@ -688,16 +690,24 @@ function onCityFilterChange() {
     loadProviders();
 }
 
+async function refreshProviderDistances() {
+    if (!nearbyUserLocation) { providerDistanceById = new Map(); return; }
+    const { data, error } = await db.rpc("get_provider_distances", {
+        user_latitude: nearbyUserLocation.latitude,
+        user_longitude: nearbyUserLocation.longitude
+    });
+    if (error) {
+        console.error("Calcul des distances impossible :", error);
+        providerDistanceById = new Map();
+        return;
+    }
+    providerDistanceById = new Map((data || []).map(item => [item.provider_id, Number(item.distance_km)]));
+}
+
 function calculateProviderDistanceKm(provider) {
-    if (!nearbyUserLocation || provider.latitude == null || provider.longitude == null) return null;
-    const lat = Number(provider.latitude);
-    const lon = Number(provider.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-    const radians = value => value * Math.PI / 180;
-    const dLat = radians(lat - nearbyUserLocation.latitude);
-    const dLon = radians(lon - nearbyUserLocation.longitude);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(nearbyUserLocation.latitude)) * Math.cos(radians(lat)) * Math.sin(dLon / 2) ** 2;
-    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    if (!provider?.id || !providerDistanceById.has(provider.id)) return null;
+    const distance = providerDistanceById.get(provider.id);
+    return Number.isFinite(distance) ? distance : null;
 }
 
 function sortProvidersByDistance(providers) {
@@ -753,6 +763,7 @@ function useMyLocationForNearby() {
 
 function clearNearbyLocation() {
     nearbyUserLocation = null;
+    providerDistanceById = new Map();
     sortByDistance = false;
     const button = document.getElementById("nearbyFilter");
     if (button) {
@@ -791,7 +802,7 @@ async function loadProviders() {
     list.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
 
     const sort = document.getElementById("providerSort")?.value || "recommended";
-    let query = db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json")
+    let query = db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,availability_json")
         .order(sort === "completed" ? "completed_requests" : "rating", { ascending: false, nullsFirst: false });
     if (sort === "recommended") {
         query = query.order("verified", { ascending: false }).order("completed_requests", { ascending: false });
@@ -824,6 +835,7 @@ async function loadProviders() {
     }
     const count = document.getElementById("providerResultsCount");
     if (count) count.textContent = `${(data || []).length} prestataire${(data || []).length > 1 ? "s" : ""} trouvé${(data || []).length > 1 ? "s" : ""}`;
+    if (sortByDistance) await refreshProviderDistances();
     if (data && sortByDistance) data = sortProvidersByDistance(data);
     if (!data || !data.length) {
         list.innerHTML = `<div class="empty-state"><i data-lucide="user-x"></i><p>Aucun prestataire ne correspond à ces critères.</p><button class="btn-secondary" type="button" onclick="resetProviderFilters()">Réinitialiser les filtres</button></div>`;
@@ -840,6 +852,9 @@ function resetProviderFilters() {
     const sort = document.getElementById("providerSort");
     if (city) city.value = "";
     if (rating) rating.value = "";
+    nearbyUserLocation = null;
+    providerDistanceById = new Map();
+    sortByDistance = false;
     if (sort) sort.value = "recommended";
     onlyAvailable = false;
     onlyVerified = false;
@@ -911,7 +926,7 @@ async function openPublicProfile(providerId) {
     box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
     showPage("publicProfile");
 
-    const { data: p, error } = await db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").eq("id", providerId).maybeSingle();
+    const { data: p, error } = await db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,availability_json").eq("id", providerId).maybeSingle();
     if (error || !p) {
         box.innerHTML = `<div class="empty-state"><p>Profil introuvable</p></div>`;
         return;
@@ -1381,6 +1396,7 @@ async function saveProviderProfile() {
         }
     }
 
+    let locationSaveFailed = false;
     if (providerProfileLocationChanged && savedId) {
         const { error: locationError } = await db.rpc("set_my_provider_location", {
             new_latitude: providerProfileCoordinates?.latitude ?? null,
@@ -1415,7 +1431,7 @@ async function saveProviderProfile() {
     }
 
     editingProviderId = savedId;
-    toast("Profil enregistré !");
+    toast(locationSaveFailed ? "Profil enregistré, mais la position est à réessayer." : "Profil enregistré !");
     if (savedId) {
         loadServicesManager(savedId);
         loadGalleryManager(savedId);
