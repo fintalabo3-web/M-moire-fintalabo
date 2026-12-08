@@ -1676,65 +1676,128 @@ async function displayDashboard() {
             <button class="btn-primary full" onclick="showPage('login')">Se connecter</button></div>`;
         return;
     }
+
+    box.innerHTML = `<div class="empty-state"><p>Chargement de votre espace...</p></div>`;
     const { data: p, error: providerError } = await db.rpc("get_my_provider_private");
-    if (providerError) { box.innerHTML = `<div class="empty-state"><p>Impossible de charger votre espace prestataire.</p></div>`; return; }
+    if (providerError) {
+        console.error("Provider dashboard profile error", providerError);
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger votre espace prestataire.</p><button class="btn-secondary" onclick="displayDashboard()">Réessayer</button></div>`;
+        return;
+    }
     if (!p) {
-        box.innerHTML = `<div class="card" style="text-align:center;">
-            <p class="muted" style="margin-bottom:12px;">Complétez votre profil prestataire</p>
-            <button class="btn-primary full" onclick="openEditProvider()">Créer mon profil</button></div>`;
+        box.innerHTML = `<div class="card provider-dashboard-empty">
+            <div class="provider-dashboard-empty-icon"><i data-lucide="briefcase-business"></i></div>
+            <h3>Bienvenue sur votre espace prestataire</h3>
+            <p class="muted">Créez votre profil pour présenter vos services et recevoir des demandes de clients.</p>
+            <button class="btn-primary full" onclick="openEditProvider()">Créer mon profil</button>
+        </div>`;
+        if (window.lucide) lucide.createIcons();
         return;
     }
 
-    // Expiration soft
     const now = Date.now();
     let status = p.subscription_status || "trial";
     if (status === "trial" && p.trial_ends_at && new Date(p.trial_ends_at).getTime() < now) status = "expired";
     if (status === "active" && p.subscription_renews_at && new Date(p.subscription_renews_at).getTime() < now) status = "expired";
-
     const trialEnd = p.trial_ends_at ? new Date(p.trial_ends_at).toLocaleDateString("fr-FR") : "—";
     let subLabel = "";
-    let subColor = "var(--ink-soft)";
+    let subClass = "neutral";
     if (status === "trial") {
         subLabel = `Essai gratuit jusqu'au ${trialEnd}`;
-        subColor = "#B45309";
+        subClass = "trial";
     } else if (status === "active") {
         subLabel = `Abonnement actif${p.subscription_plan ? " · " + p.subscription_plan : ""}`;
-        subColor = "var(--green)";
+        subClass = "active";
     } else {
         subLabel = "Abonnement expiré";
-        subColor = "#B91C1C";
+        subClass = "expired";
     }
 
-    const [pendingRes, acceptedRes, completedRes] = await Promise.all([
+    const [pendingRes, acceptedRes, completedRes, recentRes, unreadCount] = await Promise.all([
         db.from("requests").select("id", { count: "exact", head: true }).eq("provider_id", p.id).eq("status", "envoyée"),
         db.from("requests").select("id", { count: "exact", head: true }).eq("provider_id", p.id).eq("status", "acceptée"),
-        db.from("requests").select("id", { count: "exact", head: true }).eq("provider_id", p.id).eq("status", "terminée")
+        db.from("requests").select("id", { count: "exact", head: true }).eq("provider_id", p.id).eq("status", "terminée"),
+        db.from("requests").select("id,client_name,category,description,status,created_at,location").eq("provider_id", p.id).order("created_at", { ascending: false }).limit(3),
+        getUnreadMessagesCount()
     ]);
     const pendingCount = pendingRes.error ? null : (pendingRes.count ?? 0);
     const acceptedCount = acceptedRes.error ? null : (acceptedRes.count ?? 0);
     const completedCount = completedRes.error ? null : (completedRes.count ?? 0);
+    const recentRequests = recentRes.error ? null : (recentRes.data || []);
+
+    const profileChecks = [
+        !!p.name, !!p.category, !!p.city, !!p.district,
+        !!p.description, !!p.photo_url, p.price != null
+    ];
+    const profilePercent = Math.round(profileChecks.filter(Boolean).length / profileChecks.length * 100);
+    const avatar = p.photo_url
+        ? `<img src="${safeHttpUrl(p.photo_url)}" alt="Votre photo de profil">`
+        : (window.FSArt ? window.FSArt.person(p.category, false) : escapeHTML((p.name || "?").charAt(0).toUpperCase()));
+    const recentHtml = recentRequests === null
+        ? `<p class="muted">Les dernières demandes ne sont pas disponibles pour le moment.</p>`
+        : recentRequests.length
+            ? recentRequests.map(r => {
+                const date = r.created_at ? new Date(r.created_at).toLocaleDateString("fr-FR") : "";
+                const desc = String(r.description || "").trim();
+                const preview = desc.length > 86 ? desc.slice(0, 86) + "…" : desc;
+                const stateClass = r.status === "envoyée" ? "pending" : r.status === "acceptée" ? "accepted" : r.status === "terminée" ? "completed" : "other";
+                return `<article class="provider-recent-request">
+                    <div class="provider-recent-request-top"><strong>${escapeHTML(r.client_name || "Client")}</strong><span class="provider-request-state ${stateClass}">${escapeHTML(r.status || "Statut inconnu")}</span></div>
+                    <p>${escapeHTML(r.category || "Demande de service")}${r.location ? " · " + escapeHTML(r.location) : ""}</p>
+                    ${preview ? `<p class="provider-recent-description">${escapeHTML(preview)}</p>` : ""}
+                    <time>${date}</time>
+                </article>`;
+            }).join("")
+            : `<div class="provider-dashboard-no-requests"><i data-lucide="inbox"></i><p>Aucune demande reçue pour le moment.</p></div>`;
 
     box.innerHTML = `
-        <div class="card">
-            <h3 style="margin-bottom:4px;">${escapeHTML(p.name)}</h3>
-            <p class="muted">${escapeHTML(p.category)} · ${escapeHTML(p.city || "")}</p>
-            <p style="margin-top:10px;font-weight:600;color:${subColor};">${subLabel}</p>
-            ${status === "trial" || status === "expired" ? `
-                <button class="btn-secondary full" style="margin-top:12px;" onclick="requestSubscription('mensuel')">
-                    Demander l'abonnement mensuel
-                </button>` : ""}
-        </div>
-        <div class="stats-grid" style="margin-top:12px;">
-            <div class="stat-card"><div class="number">${p.rating != null ? Number(p.rating).toFixed(1) : "—"}</div><div class="label">Note</div></div>
-            <div class="stat-card"><div class="number">${completedCount === null ? "—" : completedCount}</div><div class="label">Terminées</div></div>
-            <div class="stat-card"><div class="number">${pendingCount === null ? "—" : pendingCount}</div><div class="label">En attente</div></div>
-            <div class="stat-card"><div class="number">${acceptedCount === null ? "—" : acceptedCount}</div><div class="label">Acceptées</div></div>
-            <div class="stat-card"><div class="number">${p.available ? "Oui" : "Non"}</div><div class="label">Disponible</div></div>
-        </div>
-        <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
-            <button class="btn-primary full" onclick="openEditProvider()">Mon profil</button>
-            <button class="btn-secondary full" onclick="showPage('receivedRequests')">Demandes reçues</button>
-        </div>`;
+        <section class="provider-dashboard-welcome">
+            <div class="provider-dashboard-welcome-top">
+                <div class="provider-dashboard-avatar">${avatar}</div>
+                <div class="provider-dashboard-identity">
+                    <span class="provider-dashboard-eyebrow">ESPACE PRESTATAIRE</span>
+                    <h2>Bonjour, ${escapeHTML((p.name || "Prestataire").split(/\s+/)[0])} !</h2>
+                    <p>${escapeHTML(p.category || "Métier non renseigné")} · ${escapeHTML(p.city || "Ville non renseignée")}</p>
+                </div>
+                <span class="provider-dashboard-online ${p.available ? "online" : "offline"}">${p.available ? "En ligne" : "Hors ligne"}</span>
+            </div>
+            <div class="provider-dashboard-plan ${subClass}">
+                <i data-lucide="badge-check"></i><span>${escapeHTML(subLabel)}</span>
+                ${status === "trial" || status === "expired" ? `<button type="button" onclick="requestSubscription('mensuel')">Demander un abonnement</button>` : ""}
+            </div>
+        </section>
+
+        <section class="provider-dashboard-stats">
+            <div class="provider-dashboard-stat"><span class="provider-stat-icon gold"><i data-lucide="star"></i></span><strong>${p.rating != null ? Number(p.rating).toFixed(1) : "—"}</strong><small>Note moyenne</small></div>
+            <div class="provider-dashboard-stat"><span class="provider-stat-icon green"><i data-lucide="check-check"></i></span><strong>${completedCount === null ? "—" : completedCount}</strong><small>Terminées</small></div>
+            <div class="provider-dashboard-stat"><span class="provider-stat-icon orange"><i data-lucide="inbox"></i></span><strong>${pendingCount === null ? "—" : pendingCount}</strong><small>En attente</small></div>
+            <div class="provider-dashboard-stat"><span class="provider-stat-icon blue"><i data-lucide="messages-square"></i></span><strong>${unreadCount === null ? "—" : unreadCount}</strong><small>Messages non lus</small></div>
+        </section>
+
+        <section class="card provider-profile-progress-card">
+            <div class="provider-dashboard-section-heading"><div><h3>Complétion du profil</h3><p>Un profil complet inspire davantage confiance.</p></div><strong>${profilePercent}%</strong></div>
+            <div class="provider-progress-track"><span style="width:${profilePercent}%"></span></div>
+            <button class="provider-text-action" type="button" onclick="openEditProvider()">${profilePercent === 100 ? "Mettre à jour mon profil" : "Compléter mon profil"} <i data-lucide="arrow-right"></i></button>
+        </section>
+
+        <section class="provider-dashboard-quick-actions">
+            <button type="button" onclick="openEditProvider()"><i data-lucide="user-round-pen"></i><span>Modifier mon profil</span></button>
+            <button type="button" onclick="showPage('receivedRequests')"><i data-lucide="clipboard-list"></i><span>Mes demandes</span>${pendingCount > 0 ? `<b>${pendingCount > 9 ? "9+" : pendingCount}</b>` : ""}</button>
+            <button type="button" onclick="showPage('messages')"><i data-lucide="message-circle"></i><span>Messages</span>${unreadCount > 0 ? `<b>${unreadCount > 9 ? "9+" : unreadCount}</b>` : ""}</button>
+            <button type="button" onclick="openPublicProfile('${p.id}')"><i data-lucide="external-link"></i><span>Voir mon profil public</span></button>
+        </section>
+
+        <section class="card provider-recent-section">
+            <div class="provider-dashboard-section-heading"><div><h3>Dernières demandes</h3><p>Suivez les nouvelles demandes de vos clients.</p></div><button type="button" onclick="showPage('receivedRequests')">Tout voir</button></div>
+            <div class="provider-recent-list">${recentHtml}</div>
+        </section>
+
+        <section class="provider-dashboard-availability">
+            <div><strong>Votre disponibilité</strong><p>${p.available ? "Les clients peuvent vous envoyer une demande." : "Votre profil est marqué comme indisponible."}</p></div>
+            <button type="button" class="${p.available ? "available" : "unavailable"}" onclick="openEditProvider()">${p.available ? "Modifier" : "Me rendre disponible"}</button>
+        </section>
+    `;
+    if (window.lucide) lucide.createIcons();
 }
 
 async function requestSubscription(plan) {
