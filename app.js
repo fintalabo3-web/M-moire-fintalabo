@@ -950,6 +950,48 @@ function initProviderPhotoPreview() {
     };
 }
 
+function updateProviderProfileGuidance() {
+    const box = document.getElementById("providerProfileGuidance");
+    if (!box) return;
+    const categorySelect = document.getElementById("provCategory");
+    const category = categorySelect?.value === "Autre métier"
+        ? document.getElementById("provCustomCategory")?.value.trim()
+        : categorySelect?.value;
+    const checks = [
+        { label: "Nom professionnel", done: !!document.getElementById("provName")?.value.trim(), tip: "Indiquez le nom sous lequel vos clients vous connaissent." },
+        { label: "Métier", done: !!category, tip: "Choisissez votre spécialité pour apparaître dans les bonnes recherches." },
+        { label: "Ville", done: !!document.getElementById("provCity")?.value.trim(), tip: "Précisez votre ville pour être trouvé localement." },
+        { label: "Quartier", done: !!document.getElementById("provDistrict")?.value.trim(), tip: "Ajoutez votre quartier pour faciliter la mise en relation." },
+        { label: "Description", done: !!document.getElementById("provDescription")?.value.trim(), tip: "Présentez votre expérience et les travaux que vous réalisez." },
+        { label: "Photo de profil", done: !!document.getElementById("provPhotoInput")?.files?.length || !!document.getElementById("provPhotoPreview")?.getAttribute("src"), tip: "Une photo aide les clients à reconnaître votre profil." },
+        { label: "Tarif indicatif", done: !!document.getElementById("provPrice")?.value.trim(), tip: "Ajoutez un prix de départ ou une estimation." }
+    ];
+    const completed = checks.filter(item => item.done).length;
+    const percent = Math.round(completed / checks.length * 100);
+    box.innerHTML = `
+        <div class="profile-guidance-top">
+            <div><strong>Votre profil est prêt à être découvert</strong><span>${completed}/${checks.length} éléments renseignés</span></div>
+            <strong class="profile-guidance-percent">${percent}%</strong>
+        </div>
+        <div class="profile-guidance-track" role="progressbar" aria-label="Complétion du profil" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>
+        <p class="profile-guidance-hint">${completed === checks.length ? "Excellent ! Votre profil contient toutes les informations essentielles." : "Complétez les éléments ci-dessous pour rendre votre profil plus utile aux clients."}</p>
+        <ul class="profile-guidance-list">
+            ${checks.map(item => `<li class="${item.done ? "is-done" : ""}"><i data-lucide="${item.done ? "check-circle-2" : "circle"}"></i><span><strong>${item.label}</strong><small>${item.done ? "Renseigné" : item.tip}</small></span></li>`).join("")}
+        </ul>`;
+    if (window.lucide) lucide.createIcons();
+}
+
+function bindProviderGuidanceInputs() {
+    const ids = ["provName", "provCategory", "provCustomCategory", "provCity", "provDistrict", "provDescription", "provPrice", "provPhotoInput"];
+    ids.forEach(id => {
+        const input = document.getElementById(id);
+        if (!input || input.dataset.guidanceBound === "true") return;
+        input.addEventListener("input", updateProviderProfileGuidance);
+        input.addEventListener("change", updateProviderProfileGuidance);
+        input.dataset.guidanceBound = "true";
+    });
+}
+
 function toggleCustomCategory() {
     const select = document.getElementById("provCategory");
     const box = document.getElementById("customCategoryBox");
@@ -999,6 +1041,8 @@ async function openEditProvider() {
 
     toggleCustomCategory();
     initProviderPhotoPreview();
+    bindProviderGuidanceInputs();
+    updateProviderProfileGuidance();
     editingProviderId = existing?.id || null;
 
     if (editingProviderId) {
