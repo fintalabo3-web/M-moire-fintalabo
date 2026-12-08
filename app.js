@@ -151,7 +151,7 @@ async function generateUniqueReferralCode(name) {
 
 function showPage(pageId) {
     const signedInPages = new Set([
-        "dashboard", "receivedRequests", "messages", "conversation",
+        "dashboard", "receivedRequests", "messages", "conversation", "notifications",
         "request", "requestSent", "myRequests", "favorites",
         "editProvider", "adminDashboard", "modDashboard"
     ]);
@@ -193,6 +193,7 @@ function showPage(pageId) {
     if (pageId === "dashboard") displayDashboard();
     if (pageId === "adminDashboard") displayAdminDashboard();
     if (pageId === "messages") loadMessages();
+    if (pageId === "notifications") renderNotifications();
     if (pageId === "home") loadAnnouncement();
     if (pageId === "ideas") loadIdeas();
     if (pageId === "favorites") loadMyFavorites();
@@ -250,6 +251,7 @@ function renderBottomNav() {
     }
     if (window.lucide) lucide.createIcons();
     updateMessageBadge();
+    updateNotificationBadge();
 }
 
 function updateBottomNav(activePage) {
@@ -510,6 +512,7 @@ async function logout() {
     lastUnreadCount = 0;
     requestNotificationSnapshot = null;
     requestNotificationUserId = null;
+    updateNotificationBadge();
     if (window._msgPoll) {
         clearInterval(window._msgPoll);
         window._msgPoll = null;
@@ -2173,8 +2176,132 @@ function saveRequestNotificationSnapshot(snapshot) {
     }
 }
 
+
+// Centre de notifications local au compte connecté (sans table supplémentaire).
+function getNotificationStorageKey() {
+    return user?.id ? `fasoservice_notifications_${user.id}` : null;
+}
+
+function getNotifications() {
+    const key = getNotificationStorageKey();
+    if (!key) return [];
+    try {
+        const value = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(value) ? value : [];
+    } catch (error) {
+        console.warn("Notification history unavailable", error);
+        return [];
+    }
+}
+
+function saveNotifications(items) {
+    const key = getNotificationStorageKey();
+    if (!key) return;
+    try {
+        localStorage.setItem(key, JSON.stringify(items.slice(0, 200)));
+    } catch (error) {
+        console.warn("Notification history could not be saved", error);
+    }
+}
+
+function addFasoNotification({ title, body, type = "info", tag = "", targetPage = "notifications" }) {
+    if (!user?.id) return;
+    const items = getNotifications();
+    if (tag && items.some(item => item.tag === tag)) return;
+    items.unshift({
+        id: (window.crypto?.randomUUID?.() || `n-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+        title: String(title || "Notification FasoService").slice(0, 120),
+        body: String(body || "").slice(0, 500),
+        type,
+        tag,
+        targetPage,
+        created_at: new Date().toISOString(),
+        read: false
+    });
+    saveNotifications(items);
+    updateNotificationBadge();
+    if (document.querySelector(".page.active")?.id === "notifications") renderNotifications();
+}
+
+function updateNotificationBadge() {
+    const count = getNotifications().filter(item => !item.read).length;
+    const badge = document.getElementById("notificationBadge");
+    if (badge) {
+        badge.textContent = count > 99 ? "99+" : String(count);
+        badge.hidden = count === 0;
+    }
+    const button = document.getElementById("notificationsHeaderButton");
+    if (button) button.setAttribute("aria-label", count ? `Notifications, ${count} non lue(s)` : "Notifications");
+}
+
+function markNotificationRead(notificationId) {
+    const items = getNotifications().map(item => item.id === notificationId ? { ...item, read: true } : item);
+    saveNotifications(items);
+    renderNotifications();
+    updateNotificationBadge();
+}
+
+function markAllNotificationsRead() {
+    saveNotifications(getNotifications().map(item => ({ ...item, read: true })));
+    renderNotifications();
+    updateNotificationBadge();
+    toast("Toutes les notifications sont marquées comme lues.");
+}
+
+function openFasoNotification(notificationId) {
+    const items = getNotifications();
+    const item = items.find(entry => entry.id === notificationId);
+    if (!item) return;
+    saveNotifications(items.map(entry => entry.id === notificationId ? { ...entry, read: true } : entry));
+    updateNotificationBadge();
+    const destination = item.targetPage || "notifications";
+    if (destination === "receivedRequests" && user?.role !== "provider") return showPage("notifications");
+    if (destination === "myRequests" && user?.role !== "client") return showPage("notifications");
+    showPage(destination);
+}
+
+function renderNotifications() {
+    const box = document.getElementById("notificationsContent");
+    if (!box) return;
+    const items = getNotifications();
+    const unread = items.filter(item => !item.read).length;
+    const iconByType = { message: "message-circle", request: "clipboard-list", status: "check-circle", info: "bell" };
+    const header = `<div class="notifications-summary">
+        <div><strong>${items.length} notification${items.length > 1 ? "s" : ""}</strong><span>${unread ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est à jour"}</span></div>
+        ${unread ? `<button class="btn-secondary" onclick="markAllNotificationsRead()">Tout marquer comme lu</button>` : ""}
+    </div>`;
+    if (!items.length) {
+        box.innerHTML = header + `<div class="notifications-empty"><span><i data-lucide="bell-ring"></i></span><h3>Aucune notification pour le moment</h3><p>Vos nouveaux messages et les mises à jour de vos demandes apparaîtront ici.</p></div>`;
+    } else {
+        box.innerHTML = header + `<div class="notifications-list">` + items.map(item => {
+            const date = new Date(item.created_at);
+            const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+            const icon = iconByType[item.type] || "bell";
+            return `<article class="notification-item ${item.read ? "is-read" : "is-unread"}">
+                <span class="notification-icon"><i data-lucide="${icon}"></i></span>
+                <button class="notification-main" onclick="openFasoNotification('${item.id}')">
+                    <span class="notification-title">${escapeHTML(item.title)}</span>
+                    <span class="notification-body">${escapeHTML(item.body)}</span>
+                    <time>${escapeHTML(dateLabel)}</time>
+                </button>
+                ${item.read ? `<span class="notification-read-label">Lue</span>` : `<button class="notification-mark-read" aria-label="Marquer comme lue" title="Marquer comme lue" onclick="markNotificationRead('${item.id}')"><i data-lucide="check"></i></button>`}
+            </article>`;
+        }).join("") + `</div>`;
+    }
+    if (window.lucide) lucide.createIcons();
+    updateNotificationBadge();
+}
+
 function notifyRequestEvent(title, message, tag) {
-    // Une seule alerte visible à la fois : toast au premier plan, notification système en arrière-plan.
+    const isNewRequest = String(tag || "").startsWith("fs-request-new-");
+    const isStatus = String(tag || "").startsWith("fs-request-status-");
+    addFasoNotification({
+        title,
+        body: message,
+        type: isNewRequest ? "request" : isStatus ? "status" : "info",
+        tag,
+        targetPage: user?.role === "provider" ? "receivedRequests" : "myRequests"
+    });
     if (document.visibilityState === "visible") toast(message);
     else showBrowserNotification(title, message, tag);
 }
@@ -2283,7 +2410,16 @@ async function pollUnreadMessages() {
     }
 
     if (count > lastUnreadCount && lastUnreadCount >= 0) {
-        showBrowserNotification("FasoService", count === 1 ? "Nouveau message" : `${count} nouveaux messages`);
+        const difference = count - lastUnreadCount;
+        const title = difference === 1 ? "Nouveau message" : `${difference} nouveaux messages`;
+        addFasoNotification({
+            title,
+            body: "Vous avez reçu un nouveau message dans FasoService.",
+            type: "message",
+            tag: `fs-message-${user.id}-${Date.now()}-${count}`,
+            targetPage: "messages"
+        });
+        showBrowserNotification("FasoService", title, `fs-message-${user.id}-${count}`);
     }
     lastUnreadCount = count;
     await updateMessageBadge(count);
