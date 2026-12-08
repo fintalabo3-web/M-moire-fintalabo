@@ -734,13 +734,10 @@ async function openPublicProfile(providerId) {
     const reviews = reviewsRes.data || [];
     const initial = (p.name || "?").charAt(0).toUpperCase();
     const rating = p.rating != null ? Number(p.rating).toFixed(1) : "—";
-    const priceText = p.price
+    const priceText = p.price != null
         ? `${Number(p.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(p.price_unit || "forfait")}`
         : null;
-    let phoneDigits = normalizePhone(p.phone);
-    if (phoneDigits.startsWith("00226") && phoneDigits.length === 13) phoneDigits = phoneDigits.slice(2);
-    if (phoneDigits.length === 8) phoneDigits = "226" + phoneDigits;
-    if (!/^226\d{8}$/.test(phoneDigits)) phoneDigits = "";
+    const phoneNumbers = getBurkinaPhoneNumbers(p.phone);
 
     const servicesHtml = services.length
         ? services.map(s => `
