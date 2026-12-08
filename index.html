@@ -40,6 +40,9 @@
 
         <button id="installAppBtn" class="install-app-btn" type="button" aria-label="Installer FasoService"><i data-lucide="download"></i><span>Installer</span></button>
         <button id="themeToggle" class="header-btn theme-toggle" type="button" aria-label="Activer le mode sombre" title="Changer de thème"><i data-lucide="moon"></i></button>
+        <button id="notificationsHeaderButton" class="header-btn notifications-header-btn" onclick="showPage('notifications')" aria-label="Notifications" title="Notifications">
+            <i data-lucide="bell"></i><span id="notificationBadge" class="notification-badge" hidden></span>
+        </button>
         <button class="header-btn" onclick="showPage('account')" aria-label="Mon compte">
             <i data-lucide="user"></i>
         </button>
@@ -113,6 +116,12 @@
         <section id="messages" class="page">
             <div class="page-header"><h1>Messages</h1></div>
             <div id="messagesContent"></div>
+        </section>
+
+        <!-- CENTRE DE NOTIFICATIONS -->
+        <section id="notifications" class="page">
+            <div class="page-header"><h1>Notifications</h1></div>
+            <div id="notificationsContent"></div>
         </section>
 
         <!-- CONVERSATION -->
