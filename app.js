@@ -733,6 +733,7 @@ async function openPublicProfile(providerId) {
             ${priceText ? `<p style="margin-top:8px;font-weight:700;color:var(--green);">${priceText}</p>` : ""}
             <p style="margin-top:4px;${p.available ? "color:var(--green);font-weight:600;" : ""}">${p.available ? "Disponible" : "Indisponible"}</p>
         </div>
+        ${renderPublicAvailability(p.availability_json)}
         ${p.description ? `<div class="card"><h3 style="margin-bottom:6px;">À propos</h3><p style="line-height:1.45;">${escapeHTML(p.description)}</p></div>` : ""}
         <div class="card"><h3 style="margin-bottom:6px;">Services</h3>${servicesHtml}</div>
         <div class="card"><h3 style="margin-bottom:6px;">Réalisations</h3>${galleryHtml}</div>
@@ -884,6 +885,7 @@ async function openEditProvider() {
     document.getElementById("provAvailable").checked = existing?.available !== false;
     document.getElementById("provPrice").value = existing?.price ?? "";
     document.getElementById("provPriceUnit").value = existing?.price_unit || "forfait";
+    renderAvailabilitySchedule(existing?.availability_json || null);
 
     const preview = document.getElementById("provPhotoPreview");
     if (preview) {
@@ -1026,6 +1028,61 @@ async function saveProviderProfile() {
     }
     switchMode("provider");
     showPage("dashboard");
+}
+
+
+/* ========== DISPONIBILITÉS HEBDOMADAIRES ========== */
+const FS_AVAILABILITY_DAYS = [
+    ["monday", "Lundi"], ["tuesday", "Mardi"], ["wednesday", "Mercredi"],
+    ["thursday", "Jeudi"], ["friday", "Vendredi"], ["saturday", "Samedi"], ["sunday", "Dimanche"]
+];
+
+function renderAvailabilitySchedule(schedule) {
+    const box = document.getElementById("availabilityScheduleEditor");
+    if (!box) return;
+    const current = schedule && typeof schedule === "object" ? schedule : {};
+    box.innerHTML = FS_AVAILABILITY_DAYS.map(([key, label]) => {
+        const day = current[key] || {};
+        const start = /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(day.start || "") ? day.start : "08:00";
+        const end = /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(day.end || "") ? day.end : "17:00";
+        return `<div style="display:grid;grid-template-columns:minmax(72px,1fr) auto minmax(82px,1fr) minmax(82px,1fr);gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);">
+            <label for="avail-${key}" style="margin:0;font-size:0.86rem;">${label}</label>
+            <input id="avail-${key}" type="checkbox" aria-label="Activer ${label}" ${day.enabled === true ? "checked" : ""}>
+            <input id="start-${key}" type="time" value="${start}" aria-label="Début ${label}" style="min-width:0;width:100%;">
+            <input id="end-${key}" type="time" value="${end}" aria-label="Fin ${label}" style="min-width:0;width:100%;">
+        </div>`;
+    }).join("");
+}
+
+async function saveAvailabilitySchedule() {
+    if (!user || !editingProviderId) return toast("Enregistrez d'abord votre profil prestataire.");
+    const schedule = {};
+    for (const [key, label] of FS_AVAILABILITY_DAYS) {
+        const enabled = document.getElementById(`avail-${key}`)?.checked === true;
+        const start = document.getElementById(`start-${key}`)?.value || "";
+        const end = document.getElementById(`end-${key}`)?.value || "";
+        if (enabled && (!start || !end || start >= end)) return toast(`Vérifiez les horaires du ${label.toLowerCase()}.`);
+        schedule[key] = { enabled, start, end };
+    }
+    const { error } = await db.rpc("update_provider_availability_schedule", {
+        target_provider_id: editingProviderId,
+        new_schedule: schedule
+    });
+    if (error) {
+        console.error("Enregistrement des disponibilités impossible", error);
+        return toast("Impossible d'enregistrer les disponibilités. Réessayez.");
+    }
+    toast("Disponibilités hebdomadaires enregistrées.");
+}
+
+function renderPublicAvailability(schedule) {
+    if (!schedule || typeof schedule !== "object") return "";
+    const rows = FS_AVAILABILITY_DAYS.filter(([key]) => schedule[key]?.enabled === true).map(([key, label]) => {
+        const day = schedule[key];
+        const valid = /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(day.start || "") && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(day.end || "") && day.start < day.end;
+        return valid ? `<p style="font-size:0.88rem;padding:3px 0;">${label} : ${escapeHTML(day.start)} – ${escapeHTML(day.end)}</p>` : "";
+    }).filter(Boolean);
+    return rows.length ? `<div class="card"><h3 style="margin-bottom:6px;">Horaires habituels</h3>${rows.join("")}</div>` : "";
 }
 
 /* ========== GALLERY / SERVICES ========== */
