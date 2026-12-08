@@ -992,3 +992,30 @@ body[data-theme="dark"] .public-service-card{background:var(--surface-2)}
 @media(hover:hover){.profile-gallery-item:hover img{transform:scale(1.04)}}
 @media(max-width:360px){.profile-gallery-grid,.gallery-manager-grid{gap:5px}.profile-gallery-item{border-radius:9px}.gallery-delete-btn{width:25px;height:25px}}
 @media(prefers-reduced-motion:reduce){.profile-gallery-item img{transition:none}}
+
+
+/* Avis clients : note moyenne et retours récents */
+.profile-reviews-card{overflow:hidden}
+.profile-reviews-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.profile-reviews-heading h3{margin:0}
+.profile-reviews-heading>span{font-size:9px;color:var(--ink-soft);text-align:right}
+.profile-review-summary{display:flex;align-items:center;gap:13px;margin:0 0 7px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.profile-review-average{font-size:30px;line-height:1;font-weight:850;letter-spacing:-1px;color:var(--ink);font-variant-numeric:tabular-nums}
+.profile-review-summary-copy{display:flex;flex-direction:column;gap:3px}
+.profile-review-summary-stars{color:#c18722;font-size:15px;letter-spacing:1px;line-height:1.2}
+.profile-review-summary-copy strong{font-size:10px;color:var(--ink)}
+.profile-review-summary-copy>span{font-size:9px;color:var(--ink-soft)}
+.profile-review{padding:12px 2px;border-bottom:1px solid var(--line)}
+.profile-review:last-child{padding-bottom:0;border-bottom:0}
+.profile-review-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.profile-review-stars{color:#c18722;letter-spacing:1px;font-size:14px}
+.profile-review time{display:block;flex:none;color:var(--ink-soft);font-size:9px}
+.profile-review p{margin:7px 0 0;color:var(--ink);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.profile-review .profile-empty-note{font-size:10px;font-style:italic;color:var(--ink-soft)}
+.profile-reviews-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:19px 12px;text-align:center;border:1px dashed var(--line);border-radius:13px}
+.profile-reviews-empty>svg{width:26px;height:26px;color:var(--green)}
+.profile-reviews-empty strong{font-size:12px;color:var(--ink)}
+.profile-reviews-empty p{max-width:300px;margin:0;font-size:10px;line-height:1.5;color:var(--ink-soft)}
+.profile-reviews-more{margin:10px 0 0;padding-top:9px;border-top:1px solid var(--line);font-size:10px;color:var(--ink-soft);text-align:center}
+body[data-theme="dark"] .profile-review-summary{background:var(--surface-2)}
+@media(max-width:360px){.profile-reviews-heading{align-items:flex-start;flex-direction:column;gap:3px}}
