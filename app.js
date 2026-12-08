@@ -1675,6 +1675,18 @@ function showBrowserNotification(title, body) {
 
 async function pollUnreadMessages() {
     if (!user) return;
+
+    // Actualise aussi les listes de demandes visibles : le client voit rapidement
+    // les changements de statut et le prestataire ses nouvelles demandes attribuées.
+    if (document.visibilityState === "visible") {
+        const activePageId = document.querySelector(".page.active")?.id;
+        if (activePageId === "myRequests") {
+            await displayMyRequests();
+        } else if (activePageId === "receivedRequests") {
+            await displayReceivedRequests();
+        }
+    }
+
     const count = await getUnreadMessagesCount();
     if (count === null) return;
 
