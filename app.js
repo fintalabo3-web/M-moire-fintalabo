@@ -686,16 +686,20 @@ async function loadProviders() {
 
 function renderProviderCard(p) {
     const initial = (p.name || "?").charAt(0).toUpperCase();
-    const ratingValue = p.rating != null && Number.isFinite(Number(p.rating)) ? Number(p.rating) : null;
+    const ratingValue = p.rating != null && Number.isFinite(Number(p.rating)) ? Math.max(0, Math.min(5, Number(p.rating))) : null;
     const rating = ratingValue != null ? ratingValue.toFixed(1) : "Nouveau";
-    const completed = Number(p.completed_requests || 0);
-    const priceText = p.price != null
-        ? `${Number(p.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(p.price_unit || "forfait")}`
+    const ratingStars = ratingValue != null ? Math.round(ratingValue) : 0;
+    const completed = Math.max(0, Number(p.completed_requests) || 0);
+    const rawPrice = p.price == null ? null : Number(p.price);
+    const priceText = rawPrice != null && Number.isFinite(rawPrice) && rawPrice > 0
+        ? `${rawPrice.toLocaleString("fr-FR")} FCFA / ${escapeHTML(p.price_unit || "forfait")}`
         : "Tarif à discuter";
     const isTop = ratingValue != null && ratingValue >= 4.5 && completed > 0;
+    const isNew = completed === 0 && ratingValue == null;
     const phone = getBurkinaPhoneNumbers(p.phone)[0] || "";
     const photo = p.photo_url ? safeHttpUrl(p.photo_url) : "";
     const location = [p.city, p.district].filter(Boolean).map(escapeHTML).join(" · ");
+    const description = String(p.description || "").trim();
     const avatar = photo
         ? `<img src="${photo}" alt="Photo de ${escapeHTML(p.name || "prestataire")}" loading="lazy" decoding="async">`
         : (window.FSArt ? window.FSArt.person(p.category, true) : escapeHTML(initial));
@@ -705,23 +709,24 @@ function renderProviderCard(p) {
             <button class="provider-card-open" type="button" onclick="openPublicProfile('${p.id}')" aria-label="Voir le profil de ${escapeHTML(p.name || "ce prestataire")}">
                 <div class="provider-card-visual">
                     <div class="provider-card-avatar">${avatar}</div>
-                    <div class="provider-card-status ${p.available ? "is-available" : "is-unavailable"}">
+                    <div class="provider-card-status ${p.available ? "is-available" : "is-unavailable"}" aria-label="${p.available ? "Disponible" : "Indisponible"}">
                         <span class="status-dot"></span>${p.available ? "Disponible" : "Indisponible"}
                     </div>
-                    ${isTop ? '<span class="provider-card-top-label">★ Bien noté</span>' : ""}
+                    ${isTop ? '<span class="provider-card-top-label">★ Très bien noté</span>' : isNew ? '<span class="provider-card-new-label">Nouveau profil</span>' : ""}
                 </div>
                 <div class="provider-card-content">
                     <div class="provider-card-heading">
                         <h3>${escapeHTML(p.name || "Prestataire")}</h3>
-                        ${p.verified ? '<span class="provider-verified-mark" title="Profil vérifié" aria-label="Profil vérifié">✓</span>' : ""}
+                        ${p.verified ? '<span class="provider-verified-mark" title="Profil vérifié" aria-label="Profil vérifié"><i data-lucide="badge-check"></i></span>' : ""}
                     </div>
                     <p class="provider-card-trade">${escapeHTML(p.category || "Prestataire de services")}</p>
                     <p class="provider-card-location">
                         <i data-lucide="map-pin"></i>
                         <span>${location || "Localisation non précisée"}</span>
                     </p>
+                    ${description ? `<p class="provider-card-description">${escapeHTML(description)}</p>` : ""}
                     <div class="provider-card-facts">
-                        <span class="provider-card-rating"><i data-lucide="star"></i><strong>${rating}</strong></span>
+                        <span class="provider-card-rating" aria-label="${ratingValue != null ? `Note ${rating} sur 5` : "Aucune note"}"><i data-lucide="star"></i><strong>${rating}</strong>${ratingValue != null ? `<span class="provider-card-rating-stars" aria-hidden="true">${"★".repeat(ratingStars)}${"☆".repeat(5 - ratingStars)}</span>` : ""}</span>
                         <span class="provider-card-completed">${completed} prestation${completed > 1 ? "s" : ""} terminée${completed > 1 ? "s" : ""}</span>
                     </div>
                     <p class="provider-card-price">${priceText}</p>
@@ -733,7 +738,6 @@ function renderProviderCard(p) {
             </div>
         </article>`;
 }
-
 async function openPublicProfile(providerId) {
     const box = document.getElementById("publicProfileContent");
     if (!box) return;
