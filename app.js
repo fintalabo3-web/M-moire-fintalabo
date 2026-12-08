@@ -2134,10 +2134,15 @@ async function requestBrowserNotifications() {
     }
 }
 
-function showBrowserNotification(title, body) {
+function showBrowserNotification(title, body, tag = "fasoservice-alert") {
     if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState === "visible") return;
     try {
-        new Notification(title, { body: body || "", icon: "icon-192.png", tag: "fasoservice-msg" });
+        new Notification(title, {
+            body: body || "",
+            icon: "icon-192.png",
+            badge: "icon-192.png",
+            tag: String(tag || "fasoservice-alert")
+        });
     } catch (e) { console.error(e); }
 }
 
