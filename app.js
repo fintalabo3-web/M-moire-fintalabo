@@ -134,6 +134,35 @@ async function generateUniqueReferralCode(name) {
 /* ========== NAVIGATION ========== */
 
 function showPage(pageId) {
+    const signedInPages = new Set([
+        "dashboard", "receivedRequests", "messages", "conversation",
+        "request", "requestSent", "myRequests", "favorites",
+        "editProvider", "adminDashboard", "modDashboard"
+    ]);
+    if (signedInPages.has(pageId) && !user) {
+        toast("Connectez-vous pour accéder à cet espace.");
+        pageId = "account";
+    }
+    if (["dashboard", "receivedRequests", "editProvider"].includes(pageId) && user?.role !== "provider") {
+        toast("Cet espace est réservé aux prestataires.");
+        pageId = "account";
+    }
+    if (pageId === "myRequests" && user?.role !== "client") {
+        toast("Cet espace est réservé aux clients.");
+        pageId = "account";
+    }
+    if (pageId === "adminDashboard" && !user?.is_admin) {
+        toast("Accès administrateur refusé.");
+        pageId = "account";
+    }
+    if (pageId === "modDashboard" && !(user?.is_admin || user?.is_moderator)) {
+        toast("Accès modération refusé.");
+        pageId = "account";
+    }
+    if (pageId === "conversation" && !currentConversation?.requestId) {
+        toast("Aucune conversation valide sélectionnée.");
+        pageId = "messages";
+    }
     document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
     const page = document.getElementById(pageId);
     if (page) page.classList.add("active");
