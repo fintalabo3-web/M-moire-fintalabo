@@ -689,7 +689,7 @@ async function openPublicProfile(providerId) {
     let phoneDigits = normalizePhone(p.phone);
     if (phoneDigits.startsWith("00226") && phoneDigits.length === 13) phoneDigits = phoneDigits.slice(2);
     if (phoneDigits.length === 8) phoneDigits = "226" + phoneDigits;
-    if (!/^226\\d{8}$/.test(phoneDigits)) phoneDigits = "";
+    if (!/^226\d{8}$/.test(phoneDigits)) phoneDigits = "";
 
     const servicesHtml = services.length
         ? services.map(s => `
@@ -998,8 +998,23 @@ async function saveProviderProfile() {
     }
 
     if (error) {
+        if (photoUrl) {
+            const uploadedPath = getProviderPhotoStoragePath(photoUrl);
+            if (uploadedPath) {
+                const cleanup = await db.storage.from("provider-photos").remove([uploadedPath]);
+                if (cleanup.error) console.warn("Nettoyage de la nouvelle photo impossible", cleanup.error);
+            }
+        }
         console.error("Enregistrement du profil prestataire impossible :", error);
         return toast("Impossible d’enregistrer votre profil. Vérifiez les informations et réessayez.");
+    }
+
+    if (photoUrl && existing?.photo_url && existing.photo_url !== photoUrl) {
+        const previousPath = getProviderPhotoStoragePath(existing.photo_url);
+        if (previousPath) {
+            const cleanup = await db.storage.from("provider-photos").remove([previousPath]);
+            if (cleanup.error) console.warn("Ancienne photo non supprimée du stockage", cleanup.error);
+        }
     }
 
     editingProviderId = savedId;
