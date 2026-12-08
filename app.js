@@ -193,7 +193,7 @@ function showPage(pageId) {
     if (pageId === "dashboard") displayDashboard();
     if (pageId === "adminDashboard") displayAdminDashboard();
     if (pageId === "messages") loadMessages();
-    if (pageId === "notifications") renderNotifications();
+    if (pageId === "notifications") loadServerNotifications();
     if (pageId === "home") loadAnnouncement();
     if (pageId === "ideas") loadIdeas();
     if (pageId === "favorites") loadMyFavorites();
@@ -2177,54 +2177,63 @@ function saveRequestNotificationSnapshot(snapshot) {
 }
 
 
-// Centre de notifications local au compte connecté (sans table supplémentaire).
-function getNotificationStorageKey() {
-    return user?.id ? `fasoservice_notifications_${user.id}` : null;
-}
+// Centre de notifications synchronisé avec Supabase.
+let notificationRows = [];
+let notificationRowsUserId = null;
+let lastServerNotificationIds = null;
+let notificationLoadInFlight = false;
 
-function getNotifications() {
-    const key = getNotificationStorageKey();
-    if (!key) return [];
+async function loadServerNotifications({ notifyNew = false } = {}) {
+    if (!user?.id || notificationLoadInFlight) return;
+    const currentUserId = user.id;
+    notificationLoadInFlight = true;
     try {
-        const value = JSON.parse(localStorage.getItem(key) || "[]");
-        return Array.isArray(value) ? value : [];
+        const { data, error } = await db.from("user_notifications")
+            .select("id,request_id,title,body,type,target_page,is_read,created_at")
+            .eq("user_id", currentUserId)
+            .order("created_at", { ascending: false })
+            .limit(200);
+        if (error) {
+            console.warn("Server notifications could not be loaded", error);
+            return;
+        }
+        if (user?.id !== currentUserId) return;
+        const nextRows = data || [];
+        const nextIds = new Set(nextRows.map(item => item.id));
+        if (notificationRowsUserId !== currentUserId) {
+            notificationRows = [];
+            lastServerNotificationIds = null;
+            notificationRowsUserId = currentUserId;
+        }
+        if (notifyNew && lastServerNotificationIds) {
+            const fresh = nextRows.filter(item => !lastServerNotificationIds.has(item.id));
+            if (fresh.length) {
+                const message = fresh.length === 1
+                    ? fresh[0].title
+                    : `${fresh.length} nouvelles notifications`;
+                if (document.visibilityState === "visible") toast(message);
+                else showBrowserNotification("FasoService", message, `fs-notifications-${currentUserId}`);
+            }
+        }
+        notificationRows = nextRows;
+        lastServerNotificationIds = nextIds;
+        updateNotificationBadge();
+        if (document.querySelector(".page.active")?.id === "notifications") renderNotifications();
     } catch (error) {
-        console.warn("Notification history unavailable", error);
-        return [];
+        console.warn("Server notifications check failed", error);
+    } finally {
+        notificationLoadInFlight = false;
     }
 }
 
-function saveNotifications(items) {
-    const key = getNotificationStorageKey();
-    if (!key) return;
-    try {
-        localStorage.setItem(key, JSON.stringify(items.slice(0, 200)));
-    } catch (error) {
-        console.warn("Notification history could not be saved", error);
-    }
-}
-
-function addFasoNotification({ title, body, type = "info", tag = "", targetPage = "notifications" }) {
-    if (!user?.id) return;
-    const items = getNotifications();
-    if (tag && items.some(item => item.tag === tag)) return;
-    items.unshift({
-        id: (window.crypto?.randomUUID?.() || `n-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
-        title: String(title || "Notification FasoService").slice(0, 120),
-        body: String(body || "").slice(0, 500),
-        type,
-        tag,
-        targetPage,
-        created_at: new Date().toISOString(),
-        read: false
-    });
-    saveNotifications(items);
-    updateNotificationBadge();
-    if (document.querySelector(".page.active")?.id === "notifications") renderNotifications();
+async function syncServerNotifications() {
+    await loadServerNotifications({ notifyNew: true });
 }
 
 function updateNotificationBadge() {
-    const count = getNotifications().filter(item => !item.read).length;
+    const count = notificationRowsUserId === user?.id
+        ? notificationRows.filter(item => !item.is_read).length
+        : 0;
     const badge = document.getElementById("notificationBadge");
     if (badge) {
         badge.textContent = count > 99 ? "99+" : String(count);
@@ -2234,27 +2243,38 @@ function updateNotificationBadge() {
     if (button) button.setAttribute("aria-label", count ? `Notifications, ${count} non lue(s)` : "Notifications");
 }
 
-function markNotificationRead(notificationId) {
-    const items = getNotifications().map(item => item.id === notificationId ? { ...item, read: true } : item);
-    saveNotifications(items);
-    renderNotifications();
-    updateNotificationBadge();
+async function markNotificationRead(notificationId) {
+    if (!user?.id) return;
+    const { error } = await db.from("user_notifications")
+        .update({ is_read: true })
+        .eq("id", notificationId)
+        .eq("user_id", user.id);
+    if (error) {
+        console.warn("Notification could not be marked read", error);
+        return toast("Impossible de mettre à jour cette notification.");
+    }
+    await loadServerNotifications();
 }
 
-function markAllNotificationsRead() {
-    saveNotifications(getNotifications().map(item => ({ ...item, read: true })));
-    renderNotifications();
-    updateNotificationBadge();
+async function markAllNotificationsRead() {
+    if (!user?.id) return;
+    const { error } = await db.from("user_notifications")
+        .update({ is_read: true })
+        .eq("user_id", user.id)
+        .eq("is_read", false);
+    if (error) {
+        console.warn("Notifications could not be marked read", error);
+        return toast("Impossible de mettre à jour les notifications.");
+    }
+    await loadServerNotifications();
     toast("Toutes les notifications sont marquées comme lues.");
 }
 
-function openFasoNotification(notificationId) {
-    const items = getNotifications();
-    const item = items.find(entry => entry.id === notificationId);
+async function openFasoNotification(notificationId) {
+    const item = notificationRows.find(entry => entry.id === notificationId);
     if (!item) return;
-    saveNotifications(items.map(entry => entry.id === notificationId ? { ...entry, read: true } : entry));
-    updateNotificationBadge();
-    const destination = item.targetPage || "notifications";
+    if (!item.is_read) await markNotificationRead(notificationId);
+    const destination = item.target_page || "notifications";
     if (destination === "receivedRequests" && user?.role !== "provider") return showPage("notifications");
     if (destination === "myRequests" && user?.role !== "client") return showPage("notifications");
     showPage(destination);
@@ -2263,8 +2283,8 @@ function openFasoNotification(notificationId) {
 function renderNotifications() {
     const box = document.getElementById("notificationsContent");
     if (!box) return;
-    const items = getNotifications();
-    const unread = items.filter(item => !item.read).length;
+    const items = notificationRowsUserId === user?.id ? notificationRows : [];
+    const unread = items.filter(item => !item.is_read).length;
     const iconByType = { message: "message-circle", request: "clipboard-list", status: "check-circle", info: "bell" };
     const header = `<div class="notifications-summary">
         <div><strong>${items.length} notification${items.length > 1 ? "s" : ""}</strong><span>${unread ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est à jour"}</span></div>
@@ -2277,14 +2297,15 @@ function renderNotifications() {
             const date = new Date(item.created_at);
             const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
             const icon = iconByType[item.type] || "bell";
-            return `<article class="notification-item ${item.read ? "is-read" : "is-unread"}">
+            const safeId = escapeHTML(item.id);
+            return `<article class="notification-item ${item.is_read ? "is-read" : "is-unread"}">
                 <span class="notification-icon"><i data-lucide="${icon}"></i></span>
-                <button class="notification-main" onclick="openFasoNotification('${item.id}')">
+                <button class="notification-main" onclick="openFasoNotification('${safeId}')">
                     <span class="notification-title">${escapeHTML(item.title)}</span>
                     <span class="notification-body">${escapeHTML(item.body)}</span>
                     <time>${escapeHTML(dateLabel)}</time>
                 </button>
-                ${item.read ? `<span class="notification-read-label">Lue</span>` : `<button class="notification-mark-read" aria-label="Marquer comme lue" title="Marquer comme lue" onclick="markNotificationRead('${item.id}')"><i data-lucide="check"></i></button>`}
+                ${item.is_read ? `<span class="notification-read-label">Lue</span>` : `<button class="notification-mark-read" aria-label="Marquer comme lue" title="Marquer comme lue" onclick="markNotificationRead('${safeId}')"><i data-lucide="check"></i></button>`}
             </article>`;
         }).join("") + `</div>`;
     }
