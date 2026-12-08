@@ -1058,3 +1058,16 @@ body[data-theme="dark"] .provider-filter-select select{background:var(--surface-
 .provider-card-distance{display:inline-flex;align-items:center;gap:5px;margin:5px 0 0;color:var(--green);font-size:11px;font-weight:800}
 .provider-card-distance i{width:13px;height:13px}
 body[data-theme="dark"] .provider-card-distance{color:#8ed7a7}
+
+
+/* Position géographique du profil prestataire */
+.provider-location-editor{margin:10px 0 16px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft,rgba(30,120,70,.04))}
+.provider-location-editor>strong{display:flex;align-items:center;gap:7px;font-size:13px}
+.provider-location-editor>strong i{width:16px;height:16px;color:var(--green)}
+.provider-location-editor>strong span{font-size:11px;font-weight:500;color:var(--muted)}
+.provider-location-editor p{margin:6px 0 10px;color:var(--muted);font-size:11px;line-height:1.5}
+.provider-location-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.provider-location-actions .btn-secondary{display:inline-flex;align-items:center;gap:6px}
+.provider-location-actions i{width:15px;height:15px}
+.provider-location-editor small{display:block;margin-top:9px;color:var(--muted);font-size:10px;line-height:1.45}
+body[data-theme="dark"] .provider-location-editor{background:rgba(255,255,255,.035)}
