@@ -860,6 +860,8 @@ function resetProviderFilters() {
     onlyVerified = false;
     document.getElementById("availableFilter")?.classList.remove("active");
     document.getElementById("verifiedFilter")?.classList.remove("active");
+    const nearbyButton = document.getElementById("nearbyFilter");
+    if (nearbyButton) { nearbyButton.classList.remove("active"); nearbyButton.setAttribute("aria-pressed", "false"); nearbyButton.innerHTML = '<i data-lucide="map-pin"></i> Près de moi'; }
     loadProviders();
 }
 
@@ -1397,18 +1399,6 @@ async function saveProviderProfile() {
     }
 
     let locationSaveFailed = false;
-    if (providerProfileLocationChanged && savedId) {
-        const { error: locationError } = await db.rpc("set_my_provider_location", {
-            new_latitude: providerProfileCoordinates?.latitude ?? null,
-            new_longitude: providerProfileCoordinates?.longitude ?? null
-        });
-        if (locationError) {
-            console.error("Enregistrement de la position impossible :", locationError);
-            toast("Profil enregistré, mais la position n'a pas pu être sauvegardée. Vous pourrez réessayer.");
-        } else {
-            providerProfileLocationChanged = false;
-        }
-    }
 
     if (error) {
         if (photoUrl) {
@@ -1420,6 +1410,19 @@ async function saveProviderProfile() {
         }
         console.error("Enregistrement du profil prestataire impossible :", error);
         return toast("Impossible d’enregistrer votre profil. Vérifiez les informations et réessayez.");
+    }
+
+    if (providerProfileLocationChanged && savedId) {
+        const { error: locationError } = await db.rpc("set_my_provider_location", {
+            new_latitude: providerProfileCoordinates?.latitude ?? null,
+            new_longitude: providerProfileCoordinates?.longitude ?? null
+        });
+        if (locationError) {
+            console.error("Enregistrement de la position impossible :", locationError);
+            locationSaveFailed = true;
+        } else {
+            providerProfileLocationChanged = false;
+        }
     }
 
     if (photoUrl && existing?.photo_url && existing.photo_url !== photoUrl) {
