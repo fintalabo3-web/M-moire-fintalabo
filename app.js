@@ -1718,6 +1718,7 @@ async function loadMessages() {
     box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
     const { data, error } = await db.from("messages").select("id,request_id,sender_id,receiver_id,body,read,created_at")
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+        .not("request_id", "is", null)
         .order("created_at", { ascending: false }).limit(100);
     if (error) {
         console.error("Message list loading error", error);
@@ -1769,29 +1770,50 @@ async function loadMessages() {
 
 async function openConversation(otherId, otherName, requestId) {
     if (!user) return showPage("login");
-    currentConversation = { otherId, otherName: otherName || "Conversation", requestId: requestId || null };
+    if (!requestId) return toast("Cette conversation n'est pas liée à une demande.");
+
+    // La base de données détermine elle-même l'autre participant.
+    // Ne jamais faire confiance à un identifiant transmis par le navigateur.
+    const { data: verifiedOtherId, error: participantError } = await db.rpc("get_request_other_participant", {
+        target_request_id: requestId
+    });
+    if (participantError || !verifiedOtherId || (otherId && verifiedOtherId !== otherId)) {
+        console.error("Conversation access verification failed", participantError);
+        return toast("Conversation introuvable ou non autorisée.");
+    }
+
+    const conversation = {
+        otherId: verifiedOtherId,
+        otherName: otherName || "Conversation",
+        requestId
+    };
+    currentConversation = conversation;
     const title = document.getElementById("conversationTitle");
-    if (title) title.textContent = otherName || "Conversation";
+    if (title) title.textContent = conversation.otherName;
     const input = document.getElementById("messageInput");
     if (input) input.value = "";
     showPage("conversation");
     await refreshConversation();
-    await markConversationRead();
+    if (currentConversation === conversation) await markConversationRead();
 }
 
 async function refreshConversation() {
     const box = document.getElementById("conversationMessages");
     if (!box || !currentConversation || !user) return;
-    const otherId = currentConversation.otherId;
-    let messageQuery = db.from("messages").select("id,request_id,sender_id,receiver_id,body,read,created_at")
-        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${user.id})`);
-
-    if (currentConversation.requestId) {
-        messageQuery = messageQuery.eq("request_id", currentConversation.requestId);
+    const conversation = currentConversation;
+    if (!conversation.requestId || !conversation.otherId) {
+        box.innerHTML = `<div class="empty-state"><p>Conversation non liée à une demande.</p></div>`;
+        return;
     }
-
-    const { data, error } = await messageQuery
+    const otherId = conversation.otherId;
+    const { data, error } = await db.from("messages")
+        .select("id,request_id,sender_id,receiver_id,body,read,created_at")
+        .eq("request_id", conversation.requestId)
+        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${user.id})`)
         .order("created_at", { ascending: true }).limit(100);
+
+    // Une réponse lente ne doit pas remplacer les messages d'une autre conversation.
+    if (currentConversation !== conversation) return;
     if (error) {
         console.error("Conversation loading error", error);
         box.innerHTML = `<div class="empty-state"><p>Impossible de charger cette conversation. Réessayez.</p></div>`;
@@ -1831,12 +1853,7 @@ async function sendMessage() {
 }
 
 async function startChatFromRequest(requestId, otherId, otherName) {
-    if (!otherId) {
-        const { data, error } = await db.rpc("get_request_other_participant", { target_request_id: requestId });
-        if (error || !data) return toast("Conversation introuvable ou non autorisée.");
-        otherId = data;
-    }
-    await openConversation(otherId, otherName, requestId);
+    await openConversation(otherId || null, otherName, requestId);
 }
 
 /* ========== NOTIFS ========== */
