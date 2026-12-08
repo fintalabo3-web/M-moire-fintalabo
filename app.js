@@ -768,17 +768,23 @@ async function openPublicProfile(providerId) {
     const phoneNumbers = getBurkinaPhoneNumbers(p.phone);
 
     const servicesHtml = services.length
-        ? services.map(s => `
-            <div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);">
-                <div>
-                    <strong>${escapeHTML(s.name)}</strong>
-                    ${s.description ? `<p class="muted" style="font-size:0.8rem;">${escapeHTML(s.description)}</p>` : ""}
-                </div>
-                <span style="font-weight:600;white-space:nowrap;font-size:0.88rem;">
-                    ${Number(s.price).toLocaleString("fr-FR")} FCFA${s.unit ? " / " + escapeHTML(s.unit) : ""}
-                </span>
-            </div>`).join("")
-        : `<p class="muted">Aucun service listé</p>`;
+        ? `<div class="public-service-grid">${services.map(s => {
+            const amount = Number(s.price);
+            const priceLabel = Number.isFinite(amount) && amount > 0
+                ? `${amount.toLocaleString("fr-FR")} FCFA`
+                : "Prix à convenir";
+            return `
+                <article class="public-service-card">
+                    <div class="public-service-card-top">
+                        <span class="public-service-icon"><i data-lucide="wrench"></i></span>
+                        <span class="public-service-price">${priceLabel}</span>
+                    </div>
+                    <h4>${escapeHTML(s.name || "Service")}</h4>
+                    ${s.description ? `<p>${escapeHTML(s.description)}</p>` : `<p class="public-service-no-description">Contactez le prestataire pour plus de précisions.</p>`}
+                    <span class="public-service-unit">${escapeHTML(s.unit || "forfait")}</span>
+                </article>`;
+        }).join("")}</div>`
+        : `<div class="public-services-empty"><i data-lucide="clipboard-list"></i><p>Ce prestataire n'a pas encore détaillé ses services.</p><small>Vous pouvez le contacter pour connaître les prestations disponibles.</small></div>`;
 
     const galleryHtml = gallery.length
         ? `<div class="profile-gallery-grid">
@@ -1343,19 +1349,17 @@ async function loadServicesManager(providerId) {
         return;
     }
     const list = (data || []).map(s => `
-        <div style="padding:10px 0;border-bottom:1px solid var(--line);">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                <div style="min-width:0;">
-                    <strong>${escapeHTML(s.name)}</strong>
-                    <span class="muted"> — ${Number(s.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(s.unit || "forfait")}</span>
-                    ${s.description ? `<p class="muted" style="font-size:0.82rem;margin-top:3px;">${escapeHTML(s.description)}</p>` : ""}
-                </div>
-                <div style="display:flex;gap:6px;flex-shrink:0;">
-                    <button class="btn-secondary" style="padding:4px 9px;font-size:0.75rem;" onclick="editService('${s.id}')">Modifier</button>
-                    <button class="btn-secondary" style="padding:4px 9px;font-size:0.75rem;" onclick="deleteService('${s.id}')">Supprimer</button>
-                </div>
+        <article class="provider-service-manage-card">
+            <div class="provider-service-manage-copy">
+                <strong>${escapeHTML(s.name)}</strong>
+                <span>${Number(s.price).toLocaleString("fr-FR")} FCFA <small>/ ${escapeHTML(s.unit || "forfait")}</small></span>
+                ${s.description ? `<p>${escapeHTML(s.description)}</p>` : ""}
             </div>
-        </div>`).join("");
+            <div class="provider-service-manage-actions">
+                <button type="button" class="btn-secondary" onclick="editService('${s.id}')">Modifier</button>
+                <button type="button" class="btn-secondary" onclick="deleteService('${s.id}')">Supprimer</button>
+            </div>
+        </article>`).join("");
 
     box.innerHTML = `
         <div class="card">
