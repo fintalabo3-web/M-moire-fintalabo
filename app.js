@@ -364,9 +364,15 @@ async function register() {
 
     const email = phoneToEmail(phone);
     const { data, error } = await db.auth.signUp({ email, password });
-    if (error) console.error("Request creation failed:", error);
-        return toast("Impossible d’envoyer la demande. Vérifiez votre connexion et réessayez.");
+    if (error) {
+        console.error("Inscription impossible :", error);
+        return toast("Inscription impossible. Vérifiez le numéro et réessayez.");
+    }
     if (!data.user) return toast("Création du compte échouée.");
+    if (!data.session) {
+        toast("Compte créé. Une confirmation est nécessaire avant de finaliser le profil.");
+        return;
+    }
 
     const referralCode = await generateUniqueReferralCode(name);
     const { error: insertError } = await db.rpc("create_user_profile", {
@@ -407,7 +413,11 @@ async function login() {
     if (error) return toast("Téléphone ou mot de passe incorrect.");
 
     await loadCurrentUser(data.user.id);
-    if (!user) return toast("Profil introuvable.");
+    if (!user) {
+        console.error("Compte authentifié sans profil FasoService.");
+        await db.auth.signOut();
+        return toast("Profil introuvable. Contactez l’assistance pour régulariser ce compte.");
+    }
     if (user.suspended) {
         toast("Compte suspendu.");
         await logout();
@@ -426,9 +436,21 @@ async function login() {
 }
 
 async function logout() {
-    await db.auth.signOut();
+    const { error } = await db.auth.signOut();
+    if (error) {
+        console.error("Déconnexion impossible :", error);
+        return toast("Déconnexion impossible. Vérifiez votre connexion et réessayez.");
+    }
     user = null;
-    if (window._msgPoll) clearInterval(window._msgPoll);
+    currentProvider = null;
+    currentConversation = null;
+    editingProviderId = null;
+    myRequestsCache = {};
+    lastUnreadCount = 0;
+    if (window._msgPoll) {
+        clearInterval(window._msgPoll);
+        window._msgPoll = null;
+    }
     toast("Déconnecté.");
     switchMode("client");
     showPage("home");
