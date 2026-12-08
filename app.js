@@ -1841,15 +1841,13 @@ async function loadAdminProviders() {
     if (!adminAccess("view_providers")) return;
     const box = getAdminList(); if (!box) return;
     box.innerHTML = '<div class="empty-state">Chargement des prestataires…</div>';
-    const { data, error } = await db.from("providers")
-        .select("id,user_id,name,category,city,phone,available,verified,verification_requested,rating,created_at")
-        .order("created_at", { ascending: false }).limit(100);
+    const { data, error } = await db.rpc("staff_list_providers");
     if (error) { console.error("Liste prestataires inaccessible", error); box.innerHTML = '<div class="empty-state">Impossible de charger les prestataires.</div>'; return; }
     if (!data?.length) { box.innerHTML = '<div class="empty-state">Aucun prestataire visible.</div>'; return; }
     box.innerHTML = data.map(p => `<article class="admin-item">
         <h4>${escapeHTML(p.name)} · ${escapeHTML(p.category)}</h4>
         <p class="muted">${escapeHTML(p.city || "Ville non renseignée")} · ${escapeHTML(p.phone)} · ${p.available ? "Disponible" : "Indisponible"}</p>
-        <p class="muted">Note : ${p.rating == null ? "Aucune" : Number(p.rating).toFixed(1)} · ${p.verified ? "Vérifié" : "Non vérifié"}${p.verification_requested ? " · Vérification demandée" : ""}</p>
+        <p class="muted">Note : ${p.rating == null ? "Aucune" : Number(p.rating).toFixed(1)} · ${p.verified ? "Vérifié" : "Non vérifié"}${p.verification_requested ? " · Vérification demandée" : ""}${p.owner_suspended ? " · Compte propriétaire suspendu" : ""}</p>
         ${hasPermission("validate_provider") ? `<button class="btn-secondary" onclick="staffToggleProviderVerification('${p.id}',${!p.verified})">${p.verified ? "Retirer la vérification" : "Valider le prestataire"}</button>` : ""}
     </article>`).join("");
 }
