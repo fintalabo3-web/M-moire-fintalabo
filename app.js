@@ -787,10 +787,15 @@ async function openPublicProfile(providerId) {
         : `<div class="public-services-empty"><i data-lucide="clipboard-list"></i><p>Ce prestataire n'a pas encore détaillé ses services.</p><small>Vous pouvez le contacter pour connaître les prestations disponibles.</small></div>`;
 
     const galleryHtml = gallery.length
-        ? `<div class="profile-gallery-grid">
-            ${gallery.map((g, index) => `<a class="profile-gallery-item" href="${safeHttpUrl(g.photo_url)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir la réalisation ${index + 1}"><img src="${safeHttpUrl(g.photo_url)}" alt="Réalisation de ${escapeHTML(p.name || "ce prestataire")}" loading="lazy" decoding="async"></a>`).join("")}
+        ? `<div class="profile-gallery-heading"><span>${gallery.length} réalisation${gallery.length > 1 ? "s" : ""} en images</span><small>Appuyez sur une photo pour l'agrandir</small></div>
+           <div class="profile-gallery-grid">
+            ${gallery.map((g, index) => `<a class="profile-gallery-item" href="${safeHttpUrl(g.photo_url)}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la réalisation ${index + 1}">
+                <img src="${safeHttpUrl(g.photo_url)}" alt="Réalisation ${index + 1} de ${escapeHTML(p.name || "ce prestataire")}" loading="lazy" decoding="async">
+                <span class="profile-gallery-zoom"><i data-lucide="maximize-2"></i></span>
+                ${g.caption ? `<span class="profile-gallery-caption">${escapeHTML(g.caption)}</span>` : ""}
+            </a>`).join("")}
            </div>`
-        : `<p class="profile-empty-note">Aucune réalisation publiée pour le moment.</p>`;
+        : `<div class="profile-gallery-empty"><i data-lucide="images"></i><strong>Pas encore de réalisation publiée</strong><p>Les photos des travaux réalisés aideront les clients à découvrir votre savoir-faire.</p></div>`;
 
     const reviewsHtml = reviews.length
         ? reviews.map(r => `
@@ -1246,23 +1251,30 @@ async function loadGalleryManager(providerId) {
         box.innerHTML = `<div class="card"><p class="muted">Erreur galerie</p></div>`;
         return;
     }
-    const photos = (data || []).map(g => `
-        <div style="position:relative;">
-            <img src="${safeHttpUrl(g.photo_url)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;">
-            <button type="button" style="position:absolute;top:4px;right:4px;background:#B91C1C;color:#fff;border:none;border-radius:6px;padding:2px 6px;font-size:0.7rem;cursor:pointer;"
-                onclick="deleteGalleryPhoto('${g.id}')">✕</button>
-        </div>`).join("");
+    const photos = (data || []).map((g, index) => `
+        <article class="gallery-manage-item">
+            <a href="${safeHttpUrl(g.photo_url)}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la photo ${index + 1}">
+                <img src="${safeHttpUrl(g.photo_url)}" alt="Réalisation ${index + 1}" loading="lazy" decoding="async">
+                <span class="gallery-manage-zoom"><i data-lucide="maximize-2"></i></span>
+            </a>
+            <button type="button" class="gallery-delete-btn" onclick="deleteGalleryPhoto('${g.id}')" aria-label="Supprimer la photo ${index + 1}" title="Supprimer cette photo"><i data-lucide="trash-2"></i></button>
+        </article>`).join("");
 
     box.innerHTML = `
-        <div class="card">
-            <h3 style="margin-bottom:8px;">Galerie</h3>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;">
-                ${photos || `<p class="muted" style="grid-column:1/-1;">Aucune photo</p>`}
+        <div class="card gallery-manager-card">
+            <div class="gallery-manager-heading">
+                <div><h3>Mes réalisations</h3><p>Montrez vos travaux pour donner confiance aux futurs clients.</p></div>
+                <span class="gallery-count">${(data || []).length} photo${(data || []).length > 1 ? "s" : ""}</span>
             </div>
-            <input id="galleryInput" type="file" accept="image/*" capture="environment" style="font-size:0.82rem;"
-                onclick="this.value='';">
-            <button class="btn-secondary full" style="margin-top:8px;" onclick="addGalleryPhoto()">Ajouter</button>
-        </div>`;
+            <div class="gallery-manager-grid">
+                ${photos || `<div class="gallery-manager-empty"><i data-lucide="camera"></i><span>Votre galerie est encore vide.</span><small>Ajoutez une photo d'un travail dont vous êtes fier.</small></div>`}
+            </div>
+            <label class="gallery-upload-label" for="galleryInput"><i data-lucide="image-plus"></i> Choisir une photo</label>
+            <input id="galleryInput" class="gallery-file-input" type="file" accept="image/*" capture="environment" aria-describedby="galleryUploadHint" onclick="this.value='';">
+            <small id="galleryUploadHint" class="gallery-upload-hint">Prenez une photo avec votre caméra ou choisissez-en une sur votre téléphone.</small>
+            <button type="button" class="btn-primary full gallery-upload-button" onclick="addGalleryPhoto()">Ajouter à ma galerie</button>
+        </div>`; 
+    if (window.lucide) lucide.createIcons();
 }
 
 function getProviderPhotoStoragePath(publicUrl) {
