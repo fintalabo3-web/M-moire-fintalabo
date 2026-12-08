@@ -1232,17 +1232,18 @@ async function displayReceivedRequests() {
         box.innerHTML = `<div class="empty-state"><p>Complétez votre profil prestataire</p></div>`;
         return;
     }
-    const [assignedRes, sosRes] = await Promise.all([
-        db.from("requests").select("*").eq("provider_id", myProvider.id).order("created_at", { ascending: false }),
-        db.from("requests").select("*").is("provider_id", null).eq("is_sos", true).eq("category", myProvider.category).order("created_at", { ascending: false })
-    ]);
-    if (assignedRes.error || sosRes.error) {
-        console.error("Chargement des demandes reçues impossible :", assignedRes.error || sosRes.error);
+    // Les demandes ordinaires attribuées au prestataire sont affichées ici.
+    // Les urgences SOS non attribuées restent dans le circuit de modération dédié :
+    // elles ne doivent pas être exposées via cette liste ni recevoir d'action Accepter.
+    const { data, error } = await db.from("requests")
+        .select("*")
+        .eq("provider_id", myProvider.id)
+        .order("created_at", { ascending: false });
+    if (error) {
+        console.error("Chargement des demandes reçues impossible :", error);
         box.innerHTML = `<div class="empty-state"><p>Impossible de charger les demandes. Vérifiez votre connexion puis réessayez.</p></div>`;
         return;
     }
-    const data = [...(assignedRes.data || []), ...(sosRes.data || [])]
-        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     if (!data.length) {
         box.innerHTML = `<div class="empty-state"><i data-lucide="inbox"></i><p>Aucune demande</p></div>`;
         if (window.lucide) lucide.createIcons();
