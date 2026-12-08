@@ -386,6 +386,16 @@
                 <label for="provDistrict">Quartier</label>
                 <input id="provDistrict" type="text" maxlength="100" autocomplete="address-level3" placeholder="Exemple : Tampouy">
 
+                <div class="provider-location-editor">
+                    <strong><i data-lucide="map-pin"></i> Position géographique <span>(facultatif)</span></strong>
+                    <p>Permettez aux clients de voir à quelle distance vous vous trouvez. Votre position exacte n'est pas affichée publiquement.</p>
+                    <div class="provider-location-actions">
+                        <button type="button" class="btn-secondary" onclick="requestProviderProfileLocation()"><i data-lucide="locate-fixed"></i> Me localiser</button>
+                        <button type="button" class="link-btn" onclick="clearProviderProfileLocation()">Retirer la position</button>
+                    </div>
+                    <small id="providerLocationStatus" aria-live="polite">Aucune position enregistrée. Cette étape est facultative.</small>
+                </div>
+
                 <label for="provDescription">Description</label>
                 <textarea id="provDescription" rows="4" maxlength="3000" placeholder="Présentez votre expérience, vos spécialités et les services que vous proposez..."></textarea>
                 <p class="muted provider-field-hint">Conseil : décrivez concrètement ce que vous faites et les zones où vous intervenez.</p>
