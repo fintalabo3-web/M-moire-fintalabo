@@ -1293,7 +1293,7 @@ async function submitReview() {
         new_rating: reviewSelectedRating,
         new_comment: comment || null
     });
-    if (error) return toast("Erreur : " + error.message);
+    if (error) { console.error("Envoi avis impossible", error); return toast("Impossible d'envoyer votre avis. Vérifiez que la demande est terminée."); }
     toast("Merci pour votre avis !");
     reviewTargetRequestId = null;
     showPage("myRequests");
@@ -2031,7 +2031,7 @@ async function submitCommunityIdea(){
  if(title.length<3||title.length>120)return toast("Titre : 3 à 120 caractères.");
  if(body.length<10||body.length>3000)return toast("Idée : 10 à 3000 caractères.");
  const {error}=await db.from("idea_posts").insert({title,body,author_id:user.id,author_name:user.name||"Membre FasoService"});
- if(error)return toast("Publication impossible : "+error.message);
+ if(error){console.error("Publication idée impossible",error);return toast("Publication impossible. Vérifiez votre connexion et réessayez.");}
  toast("Votre idée a été publiée.");await loadIdeas();
 }
 async function toggleIdeaLike(postId){
@@ -2039,14 +2039,14 @@ async function toggleIdeaLike(postId){
  const {data,error}=await db.from("idea_likes").select("post_id").eq("post_id",postId).eq("user_id",user.id).maybeSingle();
  if(error)return toast("Impossible de vérifier votre réaction.");
  const r=data?await db.from("idea_likes").delete().eq("post_id",postId).eq("user_id",user.id):await db.from("idea_likes").insert({post_id:postId,user_id:user.id});
- if(r.error)return toast("Action impossible : "+r.error.message);await loadIdeas();
+ if(r.error){console.error("Réaction idée impossible",r.error);return toast("Action impossible. Réessayez.");}await loadIdeas();
 }
 async function commentOnIdea(postId){
  if(!user)return showPage("login");
  const body=prompt("Votre commentaire (10 à 1000 caractères) :");if(body===null)return;
  const clean=body.trim();if(clean.length<10||clean.length>1000)return toast("Commentaire : 10 à 1000 caractères.");
  const {error}=await db.from("idea_comments").insert({post_id:postId,author_id:user.id,author_name:user.name||"Membre FasoService",body:clean});
- if(error)return toast("Commentaire impossible : "+error.message);toast("Commentaire ajouté.");await loadIdeas();
+ if(error){console.error("Commentaire idée impossible",error);return toast("Commentaire impossible. Réessayez.");}toast("Commentaire ajouté.");await loadIdeas();
 }
 async function loadMyFavorites(){
  const box=document.getElementById("favoritesList");if(!box)return;
@@ -2071,7 +2071,7 @@ async function submitFasoSupport(){
  try{
   const {error}=await db.rpc("submit_support_message",{new_name:name,new_phone:phone,new_message:message,new_website:website});
   if(error)throw error;document.getElementById("supportMessage").value="";toast("Votre message a bien été transmis à FasoService.");
- }catch(e){toast("Envoi impossible : "+(e?.message||"réessayez plus tard"))}
+ }catch(e){console.error("Envoi support impossible",e);toast("Envoi impossible. Réessayez plus tard.");}
  finally{if(b){b.disabled=false;b.textContent="Envoyer le message"}}
 }
 async function shareFasoService(){
