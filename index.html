@@ -183,6 +183,9 @@
                 <button id="verifiedFilter" class="filter-btn" type="button" onclick="toggleVerifiedFilter()" aria-pressed="false">
                     <i data-lucide="badge-check"></i> Vérifiés
                 </button>
+                <button id="nearbyFilter" class="filter-btn nearby-filter-btn" type="button" onclick="useMyLocationForNearby()" aria-pressed="false">
+                    <i data-lucide="map-pin"></i> Près de moi
+                </button>
                 <label class="provider-filter-select"><span>Note minimale</span><select id="minimumRatingFilter" onchange="onMinimumRatingChange()"><option value="">Toutes les notes</option><option value="4">4 étoiles et +</option><option value="4.5">4,5 étoiles et +</option></select></label>
                 <label class="provider-filter-select"><span>Trier par</span><select id="providerSort" onchange="onProviderSortChange()"><option value="recommended">Recommandés</option><option value="rating">Meilleures notes</option><option value="completed">Expérience</option></select></label>
             </div>
