@@ -361,7 +361,7 @@ async function searchProvidersFromHome() {
     // Split a phrase into a few meaningful words. Every word must match at
     // least one searchable field, so "couturier Bobo" finds the right trade
     // in the right town without building a raw PostgREST filter expression.
-    const tokens = [...new Set(term.toLocaleLowerCase("fr").split(/[\\s,;]+/).filter(Boolean))].slice(0, 4);
+    const tokens = [...new Set(term.toLocaleLowerCase("fr").split(/[\s,;]+/).filter(Boolean))].slice(0, 4);
     currentCategory = "";
     onlyAvailable = false;
     onlyVerified = false;
