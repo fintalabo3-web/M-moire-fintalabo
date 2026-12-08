@@ -518,3 +518,44 @@ body[data-theme="dark"] .category{border-color:#ffffff12;box-shadow:0 4px 13px #
   .hero .sos-btn{padding:9px 7px;font-size:9px}
 }
 body[data-theme="dark"] .community-home-link{background:linear-gradient(135deg,#172b20,#1b3024);border-color:#365343}
+
+
+/* Cartes prestataires — présentation enrichie */
+.provider-collection{align-items:stretch;gap:13px}
+.provider-card-v2{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:19px;background:var(--surface);box-shadow:0 7px 22px rgba(17,55,35,.07);transition:transform .2s,box-shadow .2s,border-color .2s}
+.provider-card-v2:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(17,55,35,.12);border-color:#c8dfd0}
+.provider-card-v2.is-top{border-color:#e8ce91}
+.provider-card-open{display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+.provider-card-visual{position:relative;display:flex;align-items:center;justify-content:center;height:142px;overflow:hidden;background:linear-gradient(135deg,#e6f4eb,#fff1d7)}
+.provider-card-avatar{display:grid;place-items:center;width:100%;height:100%;overflow:hidden;color:var(--green);font-size:48px}
+.provider-card-avatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.provider-card-status{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #ffffffb5;border-radius:999px;background:#ffffffed;color:#17643e;font-size:10px;font-weight:850;box-shadow:0 2px 8px #173b2412}
+.provider-card-status.is-unavailable{color:#69746d}
+.status-dot{width:7px;height:7px;border-radius:50%;background:#22a45e}
+.is-unavailable .status-dot{background:#9aa49d}
+.provider-card-top-label{position:absolute;left:10px;top:10px;padding:6px 9px;border-radius:999px;background:#fff0ce;color:#8c5b0b;font-size:10px;font-weight:850}
+.provider-card-content{padding:12px 13px 10px}
+.provider-card-heading{display:flex;align-items:center;gap:7px;min-width:0}
+.provider-card-heading h3{min-width:0;margin:0;overflow-wrap:anywhere;font-size:14px;line-height:1.3;font-weight:850}
+.provider-verified-mark{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;background:#e3f4e9;color:#087a49;font-size:12px;font-weight:950}
+.provider-card-trade{margin:4px 0 0;color:var(--green);font-size:12px;font-weight:800}
+.provider-card-location{display:flex;align-items:flex-start;gap:5px;margin:8px 0 0;color:var(--ink-soft);font-size:10px;line-height:1.35}
+.provider-card-location svg{width:13px;height:13px;flex:none;color:var(--ochre)}
+.provider-card-facts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.provider-card-rating{display:inline-flex;align-items:center;gap:4px;color:#a66d13;font-size:11px}
+.provider-card-rating svg{width:14px;height:14px;fill:#e9b64e;stroke:#b77917}
+.provider-card-completed{color:var(--ink-soft);font-size:10px}
+.provider-card-price{margin:8px 0 0;color:var(--ink);font-size:11px;font-weight:850}
+.provider-card-actions{display:flex;gap:7px;padding:0 12px 12px}
+.provider-card-profile-action,.provider-card-contact-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:36px;padding:8px 10px;border-radius:10px;font-size:10px;font-weight:850;text-decoration:none}
+.provider-card-profile-action{flex:1;border:1px solid var(--line);background:var(--surface-2);color:var(--green)}
+.provider-card-profile-action svg,.provider-card-contact-action svg{width:14px;height:14px}
+.provider-card-contact-action{border:1px solid var(--green);background:var(--green);color:white}
+.provider-card-open:focus-visible,.provider-card-profile-action:focus-visible,.provider-card-contact-action:focus-visible{outline:3px solid #d99a2b80;outline-offset:2px}
+@media(max-width:420px){.provider-card-visual{height:158px}.provider-card-content{padding:11px}.provider-card-actions{padding:0 11px 11px}}
+@media(min-width:650px){.provider-card-visual{height:155px}}
+body[data-theme="dark"] .provider-card-v2{background:var(--surface);border-color:var(--line)}
+body[data-theme="dark"] .provider-card-status{background:#17231ceF;border-color:#ffffff25;color:#a9e5bd}
+body[data-theme="dark"] .provider-card-status.is-unavailable{color:#c0c9c2}
+body[data-theme="dark"] .provider-card-profile-action{background:var(--surface-2);border-color:var(--line);color:#b8e7c8}
+body[data-theme="dark"] .provider-card-price{color:var(--ink)}
