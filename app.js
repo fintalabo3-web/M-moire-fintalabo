@@ -13,6 +13,7 @@ let user = null;
 let currentProvider = null;
 let currentCategory = "";
 let onlyAvailable = false;
+let onlyVerified = false;
 let editingProviderId = null;
 let editingServiceId = null;
 let myRequestsCache = {};
@@ -629,6 +630,13 @@ async function openCategory(name) {
     const title = document.getElementById("categoryTitle");
     if (title) title.textContent = name;
     onlyAvailable = false;
+    onlyVerified = false;
+    const verifiedBtn = document.getElementById("verifiedFilter");
+    if (verifiedBtn) verifiedBtn.classList.remove("active");
+    const ratingFilter = document.getElementById("minimumRatingFilter");
+    if (ratingFilter) ratingFilter.value = "";
+    const sortFilter = document.getElementById("providerSort");
+    if (sortFilter) sortFilter.value = "recommended";
     const filterBtn = document.getElementById("availableFilter");
     if (filterBtn) filterBtn.classList.remove("active");
     showPage("providers");
@@ -636,6 +644,21 @@ async function openCategory(name) {
 }
 
 function onCityFilterChange() {
+    loadProviders();
+}
+
+function onProviderSortChange() {
+    loadProviders();
+}
+
+function onMinimumRatingChange() {
+    loadProviders();
+}
+
+function toggleVerifiedFilter() {
+    onlyVerified = !onlyVerified;
+    const btn = document.getElementById("verifiedFilter");
+    if (btn) btn.classList.toggle("active", onlyVerified);
     loadProviders();
 }
 
@@ -651,15 +674,18 @@ async function loadProviders() {
     if (!list) return;
     list.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
 
+    const sort = document.getElementById("providerSort")?.value || "recommended";
     let query = db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json")
-        .order("rating", { ascending: false, nullsFirst: false })
-        .order("verified", { ascending: false })
-        .order("completed_requests", { ascending: false });
+        .order(sort === "completed" ? "completed_requests" : "rating", { ascending: false, nullsFirst: false });
+    if (sort === "recommended") {
+        query = query.order("verified", { ascending: false }).order("completed_requests", { ascending: false });
+    }
 
     if (currentCategory && currentCategory !== "Autre métier") {
         query = query.eq("category", currentCategory);
     }
     if (onlyAvailable) query = query.eq("available", true);
+    if (onlyVerified) query = query.eq("verified", true);
 
     const city = document.getElementById("cityFilter")?.value.trim() || "";    if (city) query = query.ilike("city", `%${city}%`);
 
@@ -670,18 +696,39 @@ async function loadProviders() {
         data = data.filter(p => p.category && !standard.has(p.category));
     }
 
+    if (!error && data) {
+        const minimumRating = Number(document.getElementById("minimumRatingFilter")?.value || 0);
+        if (minimumRating > 0) data = data.filter(p => Number(p.rating) >= minimumRating);
+    }
+
     if (error) {
         console.error(error);
         list.innerHTML = `<div class="empty-state"><p>Erreur de chargement</p></div>`;
         return;
     }
+    const count = document.getElementById("providerResultsCount");
+    if (count) count.textContent = `${(data || []).length} prestataire${(data || []).length > 1 ? "s" : ""} trouvé${(data || []).length > 1 ? "s" : ""}`;
     if (!data || !data.length) {
-        list.innerHTML = `<div class="empty-state"><i data-lucide="user-x"></i><p>Aucun prestataire trouvé</p></div>`;
+        list.innerHTML = `<div class="empty-state"><i data-lucide="user-x"></i><p>Aucun prestataire ne correspond à ces critères.</p><button class="btn-secondary" type="button" onclick="resetProviderFilters()">Réinitialiser les filtres</button></div>`;
         if (window.lucide) lucide.createIcons();
         return;
     }
     list.innerHTML = data.map(p => renderProviderCard(p)).join("");
     if (window.lucide) lucide.createIcons();
+}
+
+function resetProviderFilters() {
+    const city = document.getElementById("cityFilter");
+    const rating = document.getElementById("minimumRatingFilter");
+    const sort = document.getElementById("providerSort");
+    if (city) city.value = "";
+    if (rating) rating.value = "";
+    if (sort) sort.value = "recommended";
+    onlyAvailable = false;
+    onlyVerified = false;
+    document.getElementById("availableFilter")?.classList.remove("active");
+    document.getElementById("verifiedFilter")?.classList.remove("active");
+    loadProviders();
 }
 
 function renderProviderCard(p) {
