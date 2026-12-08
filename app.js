@@ -308,14 +308,15 @@ async function searchProvidersFromHome() {
     // a raw PostgREST .or() filter expression.
     const pattern = `%${term}%`;
     const providerFields = "id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json";
-    const [nameRes, categoryRes, cityRes, districtRes] = await Promise.all([
+    const [nameRes, categoryRes, cityRes, districtRes, descriptionRes] = await Promise.all([
         db.from("providers").select(providerFields).ilike("name", pattern),
         db.from("providers").select(providerFields).ilike("category", pattern),
         db.from("providers").select(providerFields).ilike("city", pattern),
-        db.from("providers").select(providerFields).ilike("district", pattern)
+        db.from("providers").select(providerFields).ilike("district", pattern),
+        db.from("providers").select(providerFields).ilike("description", pattern)
     ]);
 
-    const firstError = nameRes.error || categoryRes.error || cityRes.error || districtRes.error;
+    const firstError = nameRes.error || categoryRes.error || cityRes.error || districtRes.error || descriptionRes.error;
     if (firstError) {
         console.error(firstError);
         list.innerHTML = `<div class="empty-state"><p>Erreur de chargement</p></div>`;
@@ -323,10 +324,14 @@ async function searchProvidersFromHome() {
     }
 
     const providersById = new Map();
-    [...(nameRes.data || []), ...(categoryRes.data || []), ...(cityRes.data || []), ...(districtRes.data || [])]
+    [...(nameRes.data || []), ...(categoryRes.data || []), ...(cityRes.data || []), ...(districtRes.data || []), ...(descriptionRes.data || [])]
         .forEach(provider => providersById.set(provider.id, provider));
-    const data = [...providersById.values()]
-        .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+    const data = [...providersById.values()].sort((a, b) => {
+        const rating = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+        if (rating) return rating;
+        const verified = Number(Boolean(b.verified)) - Number(Boolean(a.verified));
+        return verified || (Number(b.completed_requests) || 0) - (Number(a.completed_requests) || 0);
+    });
 
     if (!data.length) {
         list.innerHTML = `<div class="empty-state"><i data-lucide="user-x"></i><p>Aucun prestataire trouvé</p></div>`;
@@ -577,7 +582,10 @@ async function loadProviders() {
     if (!list) return;
     list.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
 
-    let query = db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").order("rating", { ascending: false });
+    let query = db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json")
+        .order("rating", { ascending: false, nullsFirst: false })
+        .order("verified", { ascending: false })
+        .order("completed_requests", { ascending: false });
 
     if (currentCategory && currentCategory !== "Autre métier") {
         query = query.eq("category", currentCategory);
