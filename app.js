@@ -1244,32 +1244,13 @@ async function addService() {
             new_description: description
         });
     } else {
-        result = await db.rpc("add_provider_service", {
+        result = await db.rpc("create_provider_service", {
             new_provider_id: editingProviderId,
             new_name: name,
             new_price: price,
-            new_unit: unit
+            new_unit: unit,
+            new_description: description
         });
-        if (!result.error && description) {
-            const created = await db.from("services")
-                .select("id")
-                .eq("provider_id", editingProviderId)
-                .eq("name", name)
-                .eq("price", price)
-                .order("created_at", { ascending: false })
-                .limit(1)
-                .maybeSingle();
-            if (created.data?.id) {
-                const saved = await db.rpc("update_provider_service", {
-                    target_service_id: created.data.id,
-                    new_name: name,
-                    new_price: price,
-                    new_unit: unit,
-                    new_description: description
-                });
-                if (saved.error) result = saved;
-            }
-        }
     }
     if (result.error) {
         console.error("Enregistrement du service impossible", result.error);
