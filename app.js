@@ -391,6 +391,8 @@ async function register() {
     }
 
     await loadCurrentUser(data.user.id);
+    lastUnreadCount = await getUnreadMessagesCount();
+    startMessagePolling();
     toast("Compte créé !");
     if (role === "provider") {
         switchMode("provider");
@@ -424,6 +426,7 @@ async function login() {
         return;
     }
 
+    lastUnreadCount = await getUnreadMessagesCount();
     toast("Connexion réussie !");
     if (user.role === "provider") {
         switchMode("provider");
@@ -1479,8 +1482,8 @@ async function getUnreadMessagesCount() {
     return count ?? 0;
 }
 
-async function updateMessageBadge() {
-    const count = await getUnreadMessagesCount();
+async function updateMessageBadge(knownCount) {
+    const count = Number.isInteger(knownCount) ? knownCount : await getUnreadMessagesCount();
     if (count === null) return;
     document.querySelectorAll('.nav-item[data-page="messages"]').forEach(btn => {
         let badge = btn.querySelector(".nav-badge");
@@ -1488,6 +1491,7 @@ async function updateMessageBadge() {
             if (!badge) {
                 badge = document.createElement("span");
                 badge.className = "nav-badge";
+                badge.setAttribute("aria-label", "Messages non lus");
                 btn.appendChild(badge);
             }
             badge.textContent = count > 9 ? "9+" : String(count);
@@ -1672,17 +1676,38 @@ async function pollUnreadMessages() {
     if (!user) return;
     const count = await getUnreadMessagesCount();
     if (count === null) return;
+
+    const conversationIsOpen = !!currentConversation &&
+        document.querySelector(".page.active")?.id === "conversation";
+    if (conversationIsOpen && document.visibilityState === "visible") {
+        await refreshConversation();
+        await markConversationRead();
+        const refreshedCount = await getUnreadMessagesCount();
+        if (refreshedCount !== null) {
+            lastUnreadCount = refreshedCount;
+            await updateMessageBadge(refreshedCount);
+            return;
+        }
+    }
+
     if (count > lastUnreadCount && lastUnreadCount >= 0) {
         showBrowserNotification("FasoService", count === 1 ? "Nouveau message" : `${count} nouveaux messages`);
     }
     lastUnreadCount = count;
-    await updateMessageBadge();
+    await updateMessageBadge(count);
 }
 
 function startMessagePolling() {
+    if (!user) return;
     if (window._msgPoll) clearInterval(window._msgPoll);
     window._msgPoll = setInterval(pollUnreadMessages, 20000);
+    pollUnreadMessages();
 }
+
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !user) return;
+    pollUnreadMessages();
+});
 
 /* ========== ANNONCES MULTIMÉDIAS ========== */
 const ANNOUNCEMENT_BUCKET = "announcements-media";
