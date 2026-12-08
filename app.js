@@ -1591,10 +1591,14 @@ async function displayDashboard() {
         subColor = "#B91C1C";
     }
 
-    const { count: pendingCount } = await db.from("requests")
-        .select("id", { count: "exact", head: true })
-        .eq("provider_id", p.id)
-        .eq("status", "envoyée");
+    const [pendingRes, acceptedRes, completedRes] = await Promise.all([
+        db.from("requests").select("id", { count: "exact", head: true }).eq("provider_id", p.id).eq("status", "envoyée"),
+        db.from("requests").select("id", { count: "exact", head: true }).eq("provider_id", p.id).eq("status", "acceptée"),
+        db.from("requests").select("id", { count: "exact", head: true }).eq("provider_id", p.id).eq("status", "terminée")
+    ]);
+    const pendingCount = pendingRes.error ? null : (pendingRes.count ?? 0);
+    const acceptedCount = acceptedRes.error ? null : (acceptedRes.count ?? 0);
+    const completedCount = completedRes.error ? null : (completedRes.count ?? 0);
 
     box.innerHTML = `
         <div class="card">
@@ -1608,8 +1612,9 @@ async function displayDashboard() {
         </div>
         <div class="stats-grid" style="margin-top:12px;">
             <div class="stat-card"><div class="number">${p.rating != null ? Number(p.rating).toFixed(1) : "—"}</div><div class="label">Note</div></div>
-            <div class="stat-card"><div class="number">${p.completed_requests || 0}</div><div class="label">Missions</div></div>
-            <div class="stat-card"><div class="number">${pendingCount || 0}</div><div class="label">En attente</div></div>
+            <div class="stat-card"><div class="number">${completedCount === null ? "—" : completedCount}</div><div class="label">Terminées</div></div>
+            <div class="stat-card"><div class="number">${pendingCount === null ? "—" : pendingCount}</div><div class="label">En attente</div></div>
+            <div class="stat-card"><div class="number">${acceptedCount === null ? "—" : acceptedCount}</div><div class="label">Acceptées</div></div>
             <div class="stat-card"><div class="number">${p.available ? "Oui" : "Non"}</div><div class="label">Disponible</div></div>
         </div>
         <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
