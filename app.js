@@ -19,6 +19,8 @@ let myRequestsCache = {};
 let reviewTargetRequestId = null;
 let reviewSelectedRating = 0;
 let currentConversation = null;
+let messagesConversationData = [];
+let isSendingMessage = false;
 let lastUnreadCount = 0;
 window.FSApp = { db, getUser: () => user };
 
@@ -1910,7 +1912,7 @@ async function loadMessages() {
             <button class="btn-primary" style="margin-top:12px;" onclick="showPage('login')">Se connecter</button></div>`;
         return;
     }
-    box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
+    box.innerHTML = `<div class="empty-state"><p>Chargement des conversations...</p></div>`;
     const { data, error } = await db.from("messages").select("id,request_id,sender_id,receiver_id,body,read,created_at")
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
         .not("request_id", "is", null)
@@ -1921,25 +1923,24 @@ async function loadMessages() {
         return;
     }
     if (!data?.length) {
-        box.innerHTML = `<div class="empty-state"><i data-lucide="message-circle"></i><p>Aucun message</p></div>`;
+        messagesConversationData = [];
+        box.innerHTML = `<div class="messages-empty"><div class="messages-empty-icon"><i data-lucide="messages-square"></i></div><h3>Vos conversations apparaîtront ici</h3><p>Échangez avec un client ou un prestataire après l'envoi d'une demande de service.</p></div>`;
         if (window.lucide) lucide.createIcons();
         return;
     }
-    // Une conversation est liée à un participant ET à une demande.
-    // Ne pas fusionner plusieurs demandes avec le même prestataire/client.
+
+    // Une conversation est identifiée par l'autre participant ET la demande.
     const map = new Map();
     for (const m of data) {
         const otherId = m.sender_id === user.id ? m.receiver_id : m.sender_id;
-        const conversationKey = `${otherId}:${m.request_id || "none"}`;
-        if (!map.has(conversationKey)) map.set(conversationKey, { otherId, last: m });
+        const key = `${otherId}:${m.request_id}`;
+        if (!map.has(key)) map.set(key, { otherId, requestId: m.request_id, last: m, unread: 0 });
+        if (m.receiver_id === user.id && !m.read) map.get(key).unread++;
     }
     const conversations = [...map.values()];
-    // Les profils utilisateurs sont privés : résoudre les noms via une RPC
-    // qui vérifie que l'appelant participe bien à chaque demande.
-    const nameEntries = await Promise.all(conversations.map(async ({ otherId, last }) => {
-        if (!last.request_id) return [otherId, "Utilisateur"];
+    const nameEntries = await Promise.all(conversations.map(async ({ otherId, requestId }) => {
         const { data: participantName, error: nameError } = await db.rpc("get_request_other_participant_name", {
-            target_request_id: last.request_id
+            target_request_id: requestId
         });
         if (nameError) {
             console.error("Conversation participant name loading error", nameError);
@@ -1948,19 +1949,53 @@ async function loadMessages() {
         return [otherId, participantName || "Utilisateur"];
     }));
     const nameById = Object.fromEntries(nameEntries);
+    messagesConversationData = conversations.map(item => ({
+        ...item,
+        otherName: nameById[item.otherId] || "Utilisateur"
+    }));
+    renderMessagesList();
+}
 
-    box.innerHTML = conversations.map(({ otherId, last }) => {
-        const name = nameById[otherId] || "Utilisateur";
-        const preview = last.body.length > 40 ? last.body.slice(0, 40) + "…" : last.body;
-        const encodedName = encodeInlineArg(name);
-        const conversationLabel = last.request_id ? "Conversation liée à une demande" : "Conversation";
-        return `<div class="card" style="cursor:pointer;"
-            onclick="openConversation('${otherId}',decodeURIComponent('${encodedName}'),${last.request_id ? `'${last.request_id}'` : "null"})">
-            <h3 style="margin-bottom:4px;">${escapeHTML(name)}</h3>
-            <p class="muted" style="font-size:0.75rem;">${conversationLabel}</p>
-            <p class="muted" style="font-size:0.85rem;">${escapeHTML(preview)}</p>
-        </div>`;
-    }).join("");
+function filterMessagesList() {
+    renderMessagesList();
+}
+
+function renderMessagesList() {
+    const box = document.getElementById("messagesContent");
+    if (!box) return;
+    const search = (document.getElementById("messagesSearch")?.value || "").trim().toLocaleLowerCase("fr");
+    const items = messagesConversationData.filter(item =>
+        !search || [item.otherName, item.last.body, item.requestId].some(value =>
+            String(value || "").toLocaleLowerCase("fr").includes(search))
+    );
+    const totalUnread = messagesConversationData.reduce((sum, item) => sum + item.unread, 0);
+    const header = `<div class="messages-overview">
+        <div><span class="messages-overview-label">Vos échanges</span><strong>${messagesConversationData.length} conversation${messagesConversationData.length > 1 ? "s" : ""}</strong></div>
+        ${totalUnread ? `<span class="messages-unread-total">${totalUnread} non lu${totalUnread > 1 ? "s" : ""}</span>` : `<span class="messages-read-total"><i data-lucide="check-check"></i> Tout est à jour</span>`}
+    </div>
+    <label class="messages-search"><i data-lucide="search"></i><input id="messagesSearch" type="search" placeholder="Rechercher une conversation..." value="${escapeHTML(search)}" oninput="filterMessagesList()"></label>`;
+    if (!items.length) {
+        box.innerHTML = header + `<div class="messages-empty"><p>Aucune conversation ne correspond à votre recherche.</p></div>`;
+    } else {
+        box.innerHTML = header + `<div class="messages-list">` + items.map(item => {
+            const last = item.last;
+            const preview = String(last.body || "").length > 72 ? String(last.body).slice(0, 72) + "…" : last.body;
+            const initials = String(item.otherName || "U").trim().split(/\\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase();
+            const date = new Date(last.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+            const prefix = last.sender_id === user.id ? "Vous : " : "";
+            const encodedName = encodeInlineArg(item.otherName);
+            return `<button type="button" class="message-thread" onclick="openConversation('${item.otherId}',decodeURIComponent('${encodedName}'),'${item.requestId}')">
+                <span class="message-avatar">${escapeHTML(initials)}</span>
+                <span class="message-thread-main">
+                    <span class="message-thread-top"><strong>${escapeHTML(item.otherName)}</strong><time>${date}</time></span>
+                    <span class="message-thread-context">Demande liée · #${escapeHTML(String(item.requestId).slice(0, 8))}</span>
+                    <span class="message-thread-preview">${escapeHTML(prefix + (preview || ""))}</span>
+                </span>
+                ${item.unread ? `<span class="message-unread-count">${item.unread > 99 ? "99+" : item.unread}</span>` : `<i class="message-thread-arrow" data-lucide="chevron-right"></i>`}
+            </button>`;
+        }).join("") + `</div>`;
+    }
+    if (window.lucide) lucide.createIcons();
 }
 
 async function openConversation(otherId, otherName, requestId) {
@@ -1968,7 +2003,6 @@ async function openConversation(otherId, otherName, requestId) {
     if (!requestId) return toast("Cette conversation n'est pas liée à une demande.");
 
     // La base de données détermine elle-même l'autre participant.
-    // Ne jamais faire confiance à un identifiant transmis par le navigateur.
     const { data: verifiedOtherId, error: participantError } = await db.rpc("get_request_other_participant", {
         target_request_id: requestId
     });
@@ -1977,14 +2011,12 @@ async function openConversation(otherId, otherName, requestId) {
         return toast("Conversation introuvable ou non autorisée.");
     }
 
-    const conversation = {
-        otherId: verifiedOtherId,
-        otherName: otherName || "Conversation",
-        requestId
-    };
+    const conversation = { otherId: verifiedOtherId, otherName: otherName || "Conversation", requestId };
     currentConversation = conversation;
     const title = document.getElementById("conversationTitle");
     if (title) title.textContent = conversation.otherName;
+    const context = document.getElementById("conversationContext");
+    if (context) context.textContent = `Échange privé · Demande #${String(requestId).slice(0, 8)}`;
     const input = document.getElementById("messageInput");
     if (input) input.value = "";
     showPage("conversation");
@@ -2000,14 +2032,12 @@ async function refreshConversation() {
         box.innerHTML = `<div class="empty-state"><p>Conversation non liée à une demande.</p></div>`;
         return;
     }
-    const otherId = conversation.otherId;
     const { data, error } = await db.from("messages")
         .select("id,request_id,sender_id,receiver_id,body,read,created_at")
         .eq("request_id", conversation.requestId)
-        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${user.id})`)
+        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${conversation.otherId}),and(sender_id.eq.${conversation.otherId},receiver_id.eq.${user.id})`)
         .order("created_at", { ascending: true }).limit(100);
 
-    // Une réponse lente ne doit pas remplacer les messages d'une autre conversation.
     if (currentConversation !== conversation) return;
     if (error) {
         console.error("Conversation loading error", error);
@@ -2015,25 +2045,41 @@ async function refreshConversation() {
         return;
     }
     if (!data?.length) {
-        box.innerHTML = `<div class="empty-state"><p>Aucun message. Écrivez le premier.</p></div>`;
+        box.innerHTML = `<div class="conversation-empty"><i data-lucide="message-circle"></i><strong>La conversation commence ici</strong><span>Envoyez un premier message pour échanger en toute simplicité.</span></div>`;
+        if (window.lucide) lucide.createIcons();
         return;
     }
+
+    let previousDay = "";
     box.innerHTML = data.map(m => {
         const mine = m.sender_id === user.id;
-        return `<div class="chat-bubble ${mine ? "mine" : "theirs"}">
-            ${escapeHTML(m.body)}
-            <div class="chat-time">${new Date(m.created_at).toLocaleString("fr-FR")}</div>
-        </div>`;
+        const date = new Date(m.created_at);
+        const dayKey = date.toLocaleDateString("fr-CA");
+        const dayLabel = date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+        const separator = dayKey !== previousDay ? `<div class="chat-day"><span>${escapeHTML(dayLabel)}</span></div>` : "";
+        previousDay = dayKey;
+        const time = date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        return `${separator}<article class="chat-message ${mine ? "is-mine" : "is-theirs"}">
+            <div class="chat-bubble ${mine ? "mine" : "theirs"}">${escapeHTML(m.body)}
+                <div class="chat-time"><time datetime="${escapeHTML(date.toISOString())}">${time}</time>${mine ? `<span aria-label="${m.read ? "Lu" : "Envoyé"}">${m.read ? "✓✓" : "✓"}</span>` : ""}</div>
+            </div>
+        </article>`;
     }).join("");
     box.scrollTop = box.scrollHeight;
 }
 
 async function sendMessage() {
     if (!user || !currentConversation) return toast("Erreur");
-    const body = document.getElementById("messageInput")?.value.trim();
+    if (isSendingMessage) return;
+    const input = document.getElementById("messageInput");
+    const body = input?.value.trim();
     if (!body) return toast("Écrivez un message");
     if (body.length > 5000) return toast("Votre message ne doit pas dépasser 5 000 caractères.");
     if (!currentConversation.requestId) return toast("Conversation non liée à une demande");
+
+    isSendingMessage = true;
+    const button = document.getElementById("sendMessageButton");
+    if (button) { button.disabled = true; button.textContent = "Envoi..."; }
     const { error } = await db.rpc("send_request_message", {
         target_request_id: currentConversation.requestId,
         target_receiver_id: currentConversation.otherId,
@@ -2041,10 +2087,13 @@ async function sendMessage() {
     });
     if (error) {
         console.error("Message send error", error);
-        return toast("Envoi impossible. Vérifiez que la demande est toujours active puis réessayez.");
+        toast("Envoi impossible. Vérifiez que la demande est toujours active puis réessayez.");
+    } else {
+        if (input) input.value = "";
+        await refreshConversation();
     }
-    document.getElementById("messageInput").value = "";
-    await refreshConversation();
+    isSendingMessage = false;
+    if (button) { button.disabled = false; button.textContent = "Envoyer"; }
 }
 
 async function startChatFromRequest(requestId, otherId, otherName) {
