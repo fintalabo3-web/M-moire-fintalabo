@@ -181,23 +181,48 @@
   function initInstall() {
     const button = $("#installAppBtn");
     if (!button) return;
+    const isStandalone = () =>
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.navigator.standalone === true;
+    const markInstalled = () => {
+      button.hidden = true;
+      button.setAttribute("aria-hidden", "true");
+      button.classList.remove("install-ready");
+      button.removeAttribute("aria-label");
+    };
+
+    if (isStandalone()) {
+      markInstalled();
+      return;
+    }
+
+    window.addEventListener("appinstalled", markInstalled);
     window.addEventListener("beforeinstallprompt", event => {
       event.preventDefault();
       installPrompt = event;
+      button.hidden = false;
       button.classList.add("install-ready");
       button.setAttribute("aria-label", "Installer FasoService sur cet appareil");
     });
+
     button.addEventListener("click", async () => {
-      if (installPrompt) {
-        installPrompt.prompt();
-        await installPrompt.userChoice;
-        installPrompt = null;
-        button.classList.remove("install-ready");
+      if (isStandalone()) {
+        markInstalled();
         return;
       }
-      const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
-      window.alert(standalone
-        ? "FasoService est déjà installé sur cet appareil."
+      if (installPrompt) {
+        const promptEvent = installPrompt;
+        installPrompt = null;
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        button.classList.remove("install-ready");
+        if (choice?.outcome === "accepted" || isStandalone()) markInstalled();
+        return;
+      }
+      const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+      window.alert(isIOS
+        ? "Pour installer FasoService sur iPhone ou iPad : appuyez sur Partager dans Safari, puis choisissez « Sur l’écran d’accueil »."
         : "Pour installer FasoService, ouvrez le menu de votre navigateur puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
     });
   }
