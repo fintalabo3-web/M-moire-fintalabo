@@ -807,3 +807,33 @@ body[data-theme="dark"] .provider-requests-tools{box-shadow:0 5px 18px #00000020
 .conversation-hint{padding:0 12px 10px;margin:0;background:var(--surface);color:var(--muted);font-size:9px}
 @media(max-width:420px){.message-thread{padding:11px;gap:9px}.message-avatar{width:40px;height:40px}.conversation-shell{max-height:calc(100dvh - 190px)}.conversation-composer{gap:7px;padding:8px}.conversation-composer button{padding:0 11px}.conversation-composer button span{font-size:12px}.chat-bubble{max-width:90%}}
 @media(prefers-reduced-motion:reduce){.message-thread{transition:none}}
+
+
+/* Centre de notifications FasoService */
+.notifications-header-btn{position:relative;flex:none}
+.notification-badge{position:absolute;top:1px;right:0;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;border:2px solid #fff;border-radius:999px;background:var(--danger);color:#fff;font-size:9px;font-weight:850;line-height:1}
+.notification-badge[hidden]{display:none}
+.notifications-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.notifications-summary>div{display:flex;flex-direction:column;gap:3px}
+.notifications-summary strong{font-size:16px}
+.notifications-summary span{font-size:11px;color:var(--ink-soft)}
+.notifications-summary .btn-secondary{padding:8px 11px;font-size:11px;white-space:nowrap}
+.notifications-list{display:flex;flex-direction:column;gap:9px}
+.notification-item{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid var(--line);border-radius:16px;background:var(--surface);transition:background .15s,border-color .15s}
+.notification-item.is-unread{border-color:#b9dcc7;background:linear-gradient(110deg,#f0f8f2,#fff)}
+.notification-icon{width:40px;height:40px;display:grid;place-items:center;flex:none;border-radius:13px;background:var(--green-soft);color:var(--green)}
+.notification-icon i{width:19px;height:19px}
+.notification-main{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;padding:0;border:0;background:transparent;text-align:left;color:var(--ink)}
+.notification-title{font-size:13px;font-weight:800}
+.notification-body{font-size:12px;line-height:1.4;color:var(--ink-soft)}
+.notification-main time{margin-top:3px;font-size:10px;color:var(--ink-soft)}
+.notification-mark-read{width:31px;height:31px;display:grid;place-items:center;flex:none;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--green)}
+.notification-mark-read i{width:16px;height:16px}
+.notification-read-label{flex:none;color:var(--ink-soft);font-size:10px}
+.notifications-empty{padding:46px 18px;text-align:center;color:var(--ink-soft)}
+.notifications-empty>span{width:62px;height:62px;display:grid;place-items:center;margin:0 auto 13px;border-radius:20px;background:var(--green-soft);color:var(--green)}
+.notifications-empty>span i{width:28px;height:28px}
+.notifications-empty h3{margin:0 0 7px;color:var(--ink);font-size:16px}
+.notifications-empty p{max-width:340px;margin:auto;font-size:12px;line-height:1.6}
+@media(prefers-color-scheme:dark){.notification-item.is-unread{background:#153325;border-color:#286344}.notification-icon{background:#1d4430;color:#a6e2bd}.notification-mark-read{background:var(--surface-2)}}
+@media(max-width:480px){.notifications-summary{align-items:flex-start;flex-direction:column}.notifications-summary .btn-secondary{align-self:flex-end}.notification-item{padding:11px;gap:9px}.notification-icon{width:36px;height:36px}}
