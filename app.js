@@ -888,6 +888,7 @@ function renderProviderCard(p) {
                         <i data-lucide="map-pin"></i>
                         <span>${location || "Localisation non précisée"}</span>
                     </p>
+                    ${distanceLabel ? `<p class="provider-card-distance"><i data-lucide="navigation"></i> ${distanceLabel}</p>` : ""}
                     ${description ? `<p class="provider-card-description">${escapeHTML(description)}</p>` : ""}
                     <div class="provider-card-facts">
                         <span class="provider-card-rating" aria-label="${ratingValue != null ? `Note ${rating} sur 5` : "Aucune note"}"><i data-lucide="star"></i><strong>${rating}</strong>${ratingValue != null ? `<span class="provider-card-rating-stars" aria-hidden="true">${"★".repeat(ratingStars)}${"☆".repeat(5 - ratingStars)}</span>` : ""}</span>
