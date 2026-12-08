@@ -2400,11 +2400,10 @@ async function pollRequestNotifications() {
 async function pollUnreadMessages() {
     if (!user) return;
 
-    // Surveille les nouvelles demandes et les changements de statut.
-    await pollRequestNotifications();
+    // Les événements sont enregistrés par les déclencheurs PostgreSQL.
+    await syncServerNotifications();
 
-    // Actualise aussi les listes de demandes visibles : le client voit rapidement
-    // les changements de statut et le prestataire ses nouvelles demandes attribuées.
+    // Actualise les listes de demandes actuellement ouvertes.
     if (document.visibilityState === "visible") {
         const activePageId = document.querySelector(".page.active")?.id;
         if (activePageId === "myRequests") {
@@ -2430,18 +2429,6 @@ async function pollUnreadMessages() {
         }
     }
 
-    if (count > lastUnreadCount && lastUnreadCount >= 0) {
-        const difference = count - lastUnreadCount;
-        const title = difference === 1 ? "Nouveau message" : `${difference} nouveaux messages`;
-        addFasoNotification({
-            title,
-            body: "Vous avez reçu un nouveau message dans FasoService.",
-            type: "message",
-            tag: `fs-message-${user.id}-${Date.now()}-${count}`,
-            targetPage: "messages"
-        });
-        showBrowserNotification("FasoService", title, `fs-message-${user.id}-${count}`);
-    }
     lastUnreadCount = count;
     await updateMessageBadge(count);
 }
