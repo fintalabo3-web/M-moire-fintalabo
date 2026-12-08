@@ -763,49 +763,71 @@ async function openPublicProfile(providerId) {
         : `<p class="muted">Aucun service listé</p>`;
 
     const galleryHtml = gallery.length
-        ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;">
-            ${gallery.map(g => `<img src="${safeHttpUrl(g.photo_url)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;">`).join("")}
+        ? `<div class="profile-gallery-grid">
+            ${gallery.map((g, index) => `<a class="profile-gallery-item" href="${safeHttpUrl(g.photo_url)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir la réalisation ${index + 1}"><img src="${safeHttpUrl(g.photo_url)}" alt="Réalisation de ${escapeHTML(p.name || "ce prestataire")}" loading="lazy" decoding="async"></a>`).join("")}
            </div>`
-        : `<p class="muted">Aucune photo</p>`;
+        : `<p class="profile-empty-note">Aucune réalisation publiée pour le moment.</p>`;
 
     const reviewsHtml = reviews.length
         ? reviews.map(r => `
-            <div style="padding:8px 0;border-bottom:1px solid var(--line);">
-                <strong>${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</strong>
-                ${r.comment ? `<p style="margin-top:4px;font-size:0.88rem;">${escapeHTML(r.comment)}</p>` : ""}
+            <article class="profile-review">
+                <div class="profile-review-stars" aria-label="Note ${r.rating} sur 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</div>
+                ${r.comment ? `<p>${escapeHTML(r.comment)}</p>` : '<p class="profile-empty-note">Avis sans commentaire</p>'}
+                <time>${r.created_at ? new Date(r.created_at).toLocaleDateString("fr-FR") : ""}</time>
+            </article>`).join("")
+        : `<p class="profile-empty-note">Ce prestataire n'a pas encore reçu d'avis.</p>`;
+
+    const coverPhoto = safeHttpUrl(p.cover_photo_url);
+    const locationText = [p.city, p.district].filter(Boolean).map(escapeHTML).join(" · ");
+    const completedCount = Number(p.completed_requests || 0);
+    const phoneActions = phoneNumbers.length
+        ? phoneNumbers.map((phone, index) => `
+            <div class="profile-contact-row">
+                <a class="profile-call-btn" href="tel:+${phone}"><i data-lucide="phone"></i>${phoneNumbers.length > 1 ? `Appeler ${index + 1}` : "Appeler"}</a>
+                <a class="profile-whatsapp-btn" href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer"><i data-lucide="message-circle"></i>${phoneNumbers.length > 1 ? `WhatsApp ${index + 1}` : "WhatsApp"}</a>
             </div>`).join("")
-        : `<p class="muted">Pas encore d'avis</p>`;
+        : '<p class="profile-empty-note">Coordonnées téléphoniques non disponibles ou à vérifier.</p>';
 
     box.innerHTML = `
-        <div class="card public-profile-main-card" style="text-align:center;">
-            <div class="profile-avatar">
-                ${p.photo_url ? `<img src="${safeHttpUrl(p.photo_url)}" alt="Photo de ${escapeHTML(p.name || "prestataire")}" loading="eager" decoding="async">` : (window.FSArt ? window.FSArt.person(p.category, false) : initial)}
+        <section class="profile-hero-card">
+            <div class="profile-cover">
+                ${coverPhoto ? `<img src="${coverPhoto}" alt="" loading="eager" decoding="async">` : ""}
+                <div class="profile-cover-shade"></div>
+                <button class="profile-back-button" type="button" onclick="showPage('home')" aria-label="Retour à l'accueil"><i data-lucide="arrow-left"></i></button>
             </div>
-            <h2 style="margin-bottom:4px;">${escapeHTML(p.name)}</h2>
-            <p class="muted">${escapeHTML(p.category)} · ${escapeHTML(p.city || "")}${p.district ? " · " + escapeHTML(p.district) : ""}</p>
-            <p style="margin-top:8px;">
-                ★ ${rating} <span class="muted">· ${Number(p.completed_requests || 0)} demande(s) terminée(s)</span>
-                ${p.verified ? ' · <span style="color:var(--green);font-weight:600;">Vérifié</span>' : ""}
-            </p>
-            ${priceText ? `<p style="margin-top:8px;font-weight:700;color:var(--green);">${priceText}</p>` : ""}
-            <p style="margin-top:4px;${p.available ? "color:var(--green);font-weight:600;" : ""}">${p.available ? "Disponible" : "Indisponible"}</p>
-        </div>
-        ${renderPublicAvailability(p.availability_json)}
-        ${p.description ? `<div class="card"><h3 style="margin-bottom:6px;">À propos</h3><p style="line-height:1.45;">${escapeHTML(p.description)}</p></div>` : ""}
-        <div class="card"><h3 style="margin-bottom:6px;">Services</h3>${servicesHtml}</div>
-        <div class="card"><h3 style="margin-bottom:6px;">Réalisations</h3>${galleryHtml}</div>
-        <div class="card"><h3 style="margin-bottom:6px;">Avis</h3>${reviewsHtml}</div>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-            <button class="btn-secondary full" onclick="toggleFavoriteProvider(&quot;${p.id}&quot;)">${favoriteEntry ? "♥ Retirer des favoris" : "♡ Ajouter aux favoris"}</button>
+            <div class="profile-identity">
+                <div class="profile-avatar">
+                    ${p.photo_url ? `<img src="${safeHttpUrl(p.photo_url)}" alt="Photo de ${escapeHTML(p.name || "prestataire")}" loading="eager" decoding="async">` : (window.FSArt ? window.FSArt.person(p.category, false) : escapeHTML(initial))}
+                </div>
+                <div class="profile-identity-copy">
+                    <div class="profile-name-line">
+                        <h2>${escapeHTML(p.name || "Prestataire")}</h2>
+                        ${p.verified ? '<span class="profile-verified-badge"><i data-lucide="badge-check"></i> Vérifié</span>' : ""}
+                    </div>
+                    <p class="profile-trade">${escapeHTML(p.category || "Prestataire de services")}</p>
+                    <p class="profile-location"><i data-lucide="map-pin"></i>${locationText || "Localisation non précisée"}</p>
+                </div>
+            </div>
+            <div class="profile-trust-row">
+                <div class="profile-trust-item"><strong><i data-lucide="star"></i> ${rating}</strong><span>Note</span></div>
+                <div class="profile-trust-item"><strong>${completedCount}</strong><span>Prestation${completedCount > 1 ? "s" : ""} terminée${completedCount > 1 ? "s" : ""}</span></div>
+                <div class="profile-trust-item"><strong class="${p.available ? "is-online" : "is-offline"}"><span class="profile-status-dot"></span>${p.available ? "Disponible" : "Indisponible"}</strong><span>Statut actuel</span></div>
+            </div>
+            ${priceText ? `<div class="profile-price-line">${priceText}</div>` : ""}
+        </section>
+        <section class="profile-primary-actions">
             ${p.available
-                ? `<button class="btn-primary full" onclick="startRequest('${p.id}')">Demander un service</button>`
-                : `<button class="btn-primary full" disabled aria-disabled="true">Prestataire indisponible</button>`}
-            ${phoneNumbers.length ? phoneNumbers.map((phone, index) => `
-                <div style="display:flex;gap:8px;">
-                    <a class="btn-secondary" style="flex:1;text-align:center;text-decoration:none;" href="tel:+${phone}">${phoneNumbers.length > 1 ? `Appeler ${index + 1}` : "Appeler"}</a>
-                    <a class="btn-secondary" style="flex:1;text-align:center;text-decoration:none;" href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer">${phoneNumbers.length > 1 ? `WhatsApp ${index + 1}` : "WhatsApp"}</a>
-                </div>`).join("") : '<p class="muted" style="text-align:center;">Coordonnées téléphoniques non disponibles ou à vérifier</p>'}
-        </div>`;
+                ? `<button class="btn-primary profile-request-btn" onclick="startRequest('${p.id}')"><i data-lucide="send"></i> Demander un service</button>`
+                : `<button class="btn-primary profile-request-btn" disabled aria-disabled="true"><i data-lucide="clock"></i> Actuellement indisponible</button>`}
+            <button class="btn-secondary profile-favorite-btn" onclick="toggleFavoriteProvider(&quot;${p.id}&quot;)">${favoriteEntry ? "♥ Retirer des favoris" : "♡ Ajouter aux favoris"}</button>
+        </section>
+        ${phoneActions ? `<section class="card profile-contact-card"><h3>Contacter le prestataire</h3>${phoneActions}</section>` : ""}
+        ${renderPublicAvailability(p.availability_json)}
+        ${p.description ? `<section class="card profile-section-card"><h3>À propos</h3><p class="profile-description">${escapeHTML(p.description)}</p></section>` : ""}
+        <section class="card profile-section-card"><h3>Services proposés</h3><div class="profile-services-list">${servicesHtml}</div></section>
+        <section class="card profile-section-card"><h3>Réalisations</h3>${galleryHtml}</section>
+        <section class="card profile-section-card"><h3>Avis des clients</h3><div class="profile-reviews-list">${reviewsHtml}</div></section>`;
+
     if (window.lucide) lucide.createIcons();
 }
 
