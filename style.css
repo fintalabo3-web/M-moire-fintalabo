@@ -870,3 +870,36 @@ body[data-theme="dark"] .nav-item.active{background:#1d3a2a;color:#a9e9bd}
 @media(prefers-reduced-motion:reduce){
   .nav-item,.nav-item svg{transition:none}
 }
+
+
+/* Authentification — formulaires guidés et confort mobile */
+.auth-card{display:flex;flex-direction:column;gap:9px;padding:clamp(17px,4vw,25px);border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow)}
+.auth-intro{display:flex;align-items:center;gap:12px;margin:0 0 7px;padding:12px;border-radius:14px;background:var(--green-soft)}
+.auth-intro p{margin:0;color:var(--ink-soft);font-size:12px;line-height:1.5}
+.auth-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:var(--green);color:#fff}
+.auth-icon svg{width:21px;height:21px}
+.auth-card label{margin:5px 0 0;color:var(--ink);font-size:12px;font-weight:800}
+.auth-card input:not([type="hidden"]){width:100%;min-height:46px;margin:0;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:14px}
+.auth-card input::placeholder{color:var(--ink-soft);opacity:.8}
+.auth-card input:focus{border-color:var(--green);outline:3px solid #0b7a4b18}
+.auth-card .password-field{display:flex;align-items:center;position:relative}
+.auth-card .password-field input{padding-right:48px}
+.auth-card .password-toggle{position:absolute;right:6px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--ink-soft)}
+.auth-card .password-toggle svg{width:18px;height:18px}
+.auth-field-hint{margin:-5px 2px 2px;color:var(--ink-soft);font-size:10px;line-height:1.45}
+.auth-optional{color:var(--ink-soft);font-size:10px;font-weight:600}
+.auth-submit{min-height:47px;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:8px}
+.auth-submit svg{width:17px;height:17px}
+.auth-switch-copy{margin:8px 0 -7px;text-align:center;color:var(--ink-soft);font-size:11px}
+.auth-card .link-btn{align-self:center;margin-top:0}
+.account-welcome-card{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 19px;text-align:center}
+.account-welcome-icon{width:58px;height:58px;border-radius:18px}
+.account-welcome-icon svg{width:27px;height:27px}
+.account-welcome-card h2{margin:0;font-size:20px;color:var(--ink)}
+.account-welcome-card>p{max-width:360px;margin:0 0 5px;font-size:12px;line-height:1.6}
+.account-welcome-card .btn-primary,.account-welcome-card .btn-secondary{max-width:420px;min-height:44px}
+.account-free-note{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:5px;color:var(--ink-soft);font-size:10px}
+.account-free-note svg{width:14px;height:14px;color:var(--green)}
+body[data-theme="dark"] .auth-intro{background:#1d3a2a}
+body[data-theme="dark"] .auth-card input:not([type="hidden"]){background:#1d2c23}
+@media(max-width:380px){.auth-card{padding:15px;gap:8px}.auth-intro{padding:10px}.auth-intro p{font-size:11px}.account-welcome-card{padding:23px 14px}}
