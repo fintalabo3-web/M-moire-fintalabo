@@ -30,7 +30,7 @@
     <header class="header">
         <button class="logo" onclick="showPage('home')" aria-label="Accueil FasoService">
             <div class="logo-icon">FS</div>
-            <span>FasoService</span>
+            <span class="brand-wordmark"><strong>Faso<span>Service</span></strong><small>Ensemble, trouvons des solutions</small></span>
         </button>
 
         <div class="mode-switch" role="group" aria-label="Changer de mode">
@@ -58,12 +58,11 @@
                     <input type="text" id="searchInput" placeholder="Métier, nom, ville…"
                            oninput="filterCategories()"
                            onkeydown="if(event.key==='Enter'){searchProvidersFromHome();}">
+                    <button class="sos-btn" onclick="openSOS()">
+                        <i data-lucide="zap"></i>
+                        Besoin urgent
+                    </button>
                 </div>
-
-                <button class="sos-btn" onclick="openSOS()">
-                    <i data-lucide="siren"></i>
-                    Besoin urgent
-                </button>
             </div>
 
             <div id="announcementBanner" style="display:none;margin-bottom:14px;"></div>
