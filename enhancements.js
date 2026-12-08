@@ -103,54 +103,79 @@
     const client = getDb();
     if (!client) return;
     ensureSkeletons();
-    const result = await client.from("providers").select("*").limit(120);
-    if (result.error) {
-      console.warn("FasoService: impossible de charger les prestataires de l’accueil", result.error.message);
-      ["nearbyProviders", "popularProviders", "newProviders"].forEach(id => {
+
+    const providerFields = "id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json,created_at";
+    const [citiesResult, popularResult, newestResult] = await Promise.all([
+      client.from("providers").select("city").not("city", "is", null).order("city", { ascending: true }).limit(1000),
+      client.from("providers").select(providerFields)
+        .order("rating", { ascending: false, nullsFirst: false })
+        .order("verified", { ascending: false })
+        .order("completed_requests", { ascending: false })
+        .limit(4),
+      client.from("providers").select(providerFields)
+        .order("created_at", { ascending: false, nullsFirst: false })
+        .limit(4)
+    ]);
+
+    if (popularResult.error || newestResult.error) {
+      const error = popularResult.error || newestResult.error;
+      console.warn("FasoService: impossible de charger les sélections de l’accueil", error.message);
+      ["popularProviders", "newProviders"].forEach(id => {
         renderCards(id, [], "Les prestataires seront affichés dès que les données seront disponibles.");
       });
-      return;
+    } else {
+      renderCards("popularProviders", popularResult.data || [], "Les profils les mieux notés apparaîtront ici.");
+      renderCards("newProviders", newestResult.data || [], "Les nouveaux profils apparaîtront ici.");
     }
-    const providers = result.data || [];
-    const cities = Array.from(new Set(providers.map(p => String(p.city || "").trim()).filter(Boolean)))
+
+    const cities = Array.from(new Set((citiesResult.data || [])
+      .map(row => String(row.city || "").trim()).filter(Boolean)))
       .sort((a, b) => a.localeCompare(b, "fr"));
     const citySelect = $("#nearbyCityFilter");
     const profileCity = window.FSApp && window.FSApp.getUser() ? (window.FSApp.getUser().city || "") : "";
-    if (citySelect) {
+    if (citiesResult.error) {
+      console.warn("FasoService: impossible de charger les villes", citiesResult.error.message);
+    }
+    if (citySelect && !citiesResult.error) {
       const validProfileCity = cities.find(city => city.toLowerCase() === profileCity.toLowerCase()) || "";
       const previous = citySelect.value;
       citySelect.innerHTML = '<option value="">Toutes les villes</option>' + cities.map(city =>
         '<option value="' + escapeText(city) + '">' + escapeText(city) + '</option>'
       ).join("");
-      citySelect.value = cities.includes(previous) ? previous : validProfileCity;
+      citySelect.value = cities.find(city => city.toLowerCase() === previous.toLowerCase()) || validProfileCity;
     }
-    const renderNearby = () => {
+
+    let nearbyLoadId = 0;
+    const renderNearby = async () => {
+      const loadId = ++nearbyLoadId;
       const city = citySelect && citySelect.value ? citySelect.value : profileCity;
-      const nearby = city ? providers.filter(p => String(p.city || "").toLowerCase() === city.toLowerCase())
-        .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0)).slice(0, 4) : [];
       const hint = $("#nearbyHint");
       if (hint) hint.textContent = city
         ? "Prestataires répertoriés à " + city + "."
         : "Choisissez une ville pour affiner les résultats.";
-      renderCards("nearbyProviders", nearby, city
-        ? "Aucun prestataire répertorié dans cette ville pour le moment."
-        : "Aucun prestataire à afficher pour le moment.");
+      if (!city) {
+        renderCards("nearbyProviders", [], "Choisissez une ville pour découvrir les prestataires proches.");
+        return;
+      }
+      renderCards("nearbyProviders", [], "Recherche des prestataires...");
+      const result = await client.from("providers").select(providerFields).eq("city", city)
+        .order("rating", { ascending: false, nullsFirst: false })
+        .order("verified", { ascending: false })
+        .order("completed_requests", { ascending: false })
+        .limit(4);
+      if (loadId !== nearbyLoadId) return;
+      if (result.error) {
+        console.warn("FasoService: impossible de charger les prestataires de cette ville", result.error.message);
+        renderCards("nearbyProviders", [], "Impossible de charger les prestataires de cette ville.");
+        return;
+      }
+      renderCards("nearbyProviders", result.data || [], "Aucun prestataire répertorié dans cette ville pour le moment.");
     };
     if (citySelect && !citySelect.dataset.bound) {
       citySelect.addEventListener("change", renderNearby);
       citySelect.dataset.bound = "true";
     }
     renderNearby();
-
-    const popular = providers.slice().sort((a, b) => {
-      const rating = (Number(b.rating) || 0) - (Number(a.rating) || 0);
-      return rating || (Number(Boolean(b.verified)) - Number(Boolean(a.verified)));
-    }).slice(0, 4);
-    const newest = providers.slice().sort((a, b) =>
-      new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-    ).slice(0, 4);
-    renderCards("popularProviders", popular, "Les profils les mieux notés apparaîtront ici.");
-    renderCards("newProviders", newest, "Les nouveaux profils apparaîtront ici.");
   }
 
   function initInstall() {
