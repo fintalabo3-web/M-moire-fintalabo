@@ -575,11 +575,15 @@ async function displayAccount() {
 
     if (!user) {
         box.innerHTML = `
-            <div class="card" style="text-align:center;padding:32px 16px;">
-                <p class="muted" style="margin-bottom:16px;">Connectez-vous pour accéder à votre compte</p>
+            <div class="card account-welcome-card">
+                <span class="auth-icon account-welcome-icon"><i data-lucide="user-round"></i></span>
+                <h2>Bienvenue sur FasoService</h2>
+                <p class="muted">Connectez-vous pour suivre vos demandes, échanger avec les prestataires et gérer votre compte.</p>
                 <button class="btn-primary full" onclick="showPage('login')"><i data-lucide="log-in"></i> Se connecter</button>
-                <button class="link-btn" onclick="showPage('registerChoice')"><i data-lucide="user-plus"></i> Créer un compte</button>
+                <button class="btn-secondary full" onclick="showPage('registerChoice')"><i data-lucide="user-plus"></i> Créer un compte gratuit</button>
+                <small class="account-free-note"><i data-lucide="shield-check"></i> Inscription gratuite · Vos informations restent protégées</small>
             </div>`;
+        if (window.lucide) window.lucide.createIcons();
         return;
     }
 
