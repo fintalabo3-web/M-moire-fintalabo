@@ -903,3 +903,27 @@ body[data-theme="dark"] .nav-item.active{background:#1d3a2a;color:#a9e9bd}
 body[data-theme="dark"] .auth-intro{background:#1d3a2a}
 body[data-theme="dark"] .auth-card input:not([type="hidden"]){background:#1d2c23}
 @media(max-width:380px){.auth-card{padding:15px;gap:8px}.auth-intro{padding:10px}.auth-intro p{font-size:11px}.account-welcome-card{padding:23px 14px}}
+
+
+/* Édition du profil prestataire — progression et conseils */
+.profile-guidance{margin:0 0 12px;padding:16px;border:1px solid var(--line);border-radius:17px;background:var(--surface);box-shadow:var(--shadow)}
+.profile-guidance-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.profile-guidance-top>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.profile-guidance-top>div strong{font-size:13px;color:var(--ink)}
+.profile-guidance-top>div span,.profile-guidance-hint{font-size:10px;color:var(--ink-soft);line-height:1.45}
+.profile-guidance-percent{color:var(--green);font-size:21px;font-weight:900}
+.profile-guidance-track{height:8px;margin:12px 0 8px;overflow:hidden;border-radius:99px;background:var(--surface-2)}
+.profile-guidance-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--green),#d5a23b);transition:width .2s ease}
+.profile-guidance-hint{margin:0 0 10px}
+.profile-guidance-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;margin:0;padding:0;list-style:none}
+.profile-guidance-list li{display:flex;align-items:flex-start;gap:7px;min-width:0}
+.profile-guidance-list li>svg{width:16px;height:16px;flex:none;margin-top:1px;color:var(--ink-soft)}
+.profile-guidance-list li.is-done>svg{color:var(--green)}
+.profile-guidance-list li span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.profile-guidance-list li strong{font-size:10px;color:var(--ink)}
+.profile-guidance-list li small{font-size:9px;line-height:1.35;color:var(--ink-soft)}
+.provider-edit-intro{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--green-soft);color:var(--ink-soft);font-size:11px;line-height:1.5}
+.provider-field-hint{margin:-6px 0 9px;font-size:10px;line-height:1.4}
+body[data-theme="dark"] .provider-edit-intro{background:#1d3a2a}
+@media(max-width:420px){.profile-guidance{padding:13px}.profile-guidance-list{grid-template-columns:1fr;gap:8px}.profile-guidance-list li small{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.profile-guidance-track span{transition:none}}
