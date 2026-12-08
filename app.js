@@ -1963,7 +1963,10 @@ function filterMessagesList() {
 function renderMessagesList() {
     const box = document.getElementById("messagesContent");
     if (!box) return;
-    const search = (document.getElementById("messagesSearch")?.value || "").trim().toLocaleLowerCase("fr");
+    const searchInput = document.getElementById("messagesSearch");
+    const hadFocus = searchInput && document.activeElement === searchInput;
+    const caret = hadFocus ? searchInput.selectionStart : null;
+    const search = (searchInput?.value || "").trim().toLocaleLowerCase("fr");
     const items = messagesConversationData.filter(item =>
         !search || [item.otherName, item.last.body, item.requestId].some(value =>
             String(value || "").toLocaleLowerCase("fr").includes(search))
@@ -1996,6 +1999,11 @@ function renderMessagesList() {
         }).join("") + `</div>`;
     }
     if (window.lucide) lucide.createIcons();
+    if (hadFocus) {
+        const nextInput = document.getElementById("messagesSearch");
+        nextInput?.focus();
+        if (caret !== null) nextInput?.setSelectionRange(caret, caret);
+    }
 }
 
 async function openConversation(otherId, otherName, requestId) {
