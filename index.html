@@ -58,7 +58,9 @@
                 <div id="heroIllustration" class="hero-illustration" aria-hidden="true"></div>
                 <div class="search-box">
                     <i data-lucide="search"></i>
-                    <input type="text" id="searchInput" placeholder="Métier, nom, ville…"
+                    <input type="text" id="searchInput" placeholder="Métier, nom, ville ou quartier…"
+                           maxlength="80" autocomplete="off" spellcheck="false"
+                           aria-label="Rechercher un métier, un prestataire, une ville ou un quartier"
                            oninput="filterCategories()"
                            onkeydown="if(event.key==='Enter'){searchProvidersFromHome();}">
                     <button class="sos-btn" onclick="openSOS()">
