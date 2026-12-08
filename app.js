@@ -1797,6 +1797,214 @@ async function displayAdminDashboard() {
         <div class="stat-card"><div class="number">${count(moderatorsRes)}</div><div class="label">Modérateurs</div></div>
         <div class="stat-card"><div class="number">${count(visitsRes)}</div><div class="label">Visites enregistrées</div></div>`;
 }
+
+/* ========== ADMINISTRATION ET MODÉRATION ========== */
+
+function adminAccess(permission) {
+    if (!user) { toast("Connectez-vous pour continuer."); showPage("login"); return false; }
+    if (!hasPermission(permission)) { toast("Vous n'avez pas la permission nécessaire."); return false; }
+    return true;
+}
+
+async function loadAdminUsers() {
+    if (!adminAccess("view_users")) return;
+    const box = getAdminList(); if (!box) return;
+    box.innerHTML = '<div class="empty-state">Chargement des utilisateurs…</div>';
+    const { data, error } = await db.from("users")
+        .select("id,name,phone,city,role,is_admin,is_moderator,suspended,permissions,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+    if (error) { console.error("Liste utilisateurs inaccessible", error); box.innerHTML = '<div class="empty-state">Impossible de charger les utilisateurs. Vérifiez vos permissions.</div>'; return; }
+    if (!data?.length) { box.innerHTML = '<div class="empty-state">Aucun utilisateur trouvé.</div>'; return; }
+    box.innerHTML = data.map(u => {
+        const canSuspend = hasPermission("suspend_user") && !u.is_admin && u.id !== user.id;
+        const status = u.suspended ? "Suspendu" : "Actif";
+        return `<article class="admin-item">
+            <h4>${escapeHTML(u.name)} ${u.is_admin ? "· Administrateur" : u.is_moderator ? "· Modérateur" : ""}</h4>
+            <p class="muted">${escapeHTML(u.phone)} · ${escapeHTML(u.city || "Ville non renseignée")} · ${escapeHTML(u.role)} · ${status}</p>
+            <p class="muted">Inscrit le ${new Date(u.created_at).toLocaleDateString("fr-FR")}</p>
+            ${canSuspend ? `<button class="btn-secondary" onclick="staffToggleSuspension('${u.id}',${!u.suspended})">${u.suspended ? "Réactiver le compte" : "Suspendre le compte"}</button>` : ""}
+        </article>`;
+    }).join("");
+}
+
+async function staffToggleSuspension(userId, suspend) {
+    if (!hasPermission("suspend_user")) return toast("Permission de suspension requise.");
+    const action = suspend ? "suspendre" : "réactiver";
+    if (!confirm("Confirmer : " + action + " ce compte ?")) return;
+    const { error } = await db.rpc("staff_suspend_user", { target_user_id: userId, new_suspended: suspend });
+    if (error) { console.error("Action de suspension refusée", error); return toast("Action impossible. Vérifiez vos permissions."); }
+    toast(suspend ? "Compte suspendu." : "Compte réactivé.");
+    await loadAdminUsers();
+}
+
+async function loadAdminProviders() {
+    if (!adminAccess("view_providers")) return;
+    const box = getAdminList(); if (!box) return;
+    box.innerHTML = '<div class="empty-state">Chargement des prestataires…</div>';
+    const { data, error } = await db.from("providers")
+        .select("id,user_id,name,category,city,phone,available,verified,verification_requested,rating,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+    if (error) { console.error("Liste prestataires inaccessible", error); box.innerHTML = '<div class="empty-state">Impossible de charger les prestataires.</div>'; return; }
+    if (!data?.length) { box.innerHTML = '<div class="empty-state">Aucun prestataire visible.</div>'; return; }
+    box.innerHTML = data.map(p => `<article class="admin-item">
+        <h4>${escapeHTML(p.name)} · ${escapeHTML(p.category)}</h4>
+        <p class="muted">${escapeHTML(p.city || "Ville non renseignée")} · ${escapeHTML(p.phone)} · ${p.available ? "Disponible" : "Indisponible"}</p>
+        <p class="muted">Note : ${p.rating == null ? "Aucune" : Number(p.rating).toFixed(1)} · ${p.verified ? "Vérifié" : "Non vérifié"}${p.verification_requested ? " · Vérification demandée" : ""}</p>
+        ${hasPermission("validate_provider") ? `<button class="btn-secondary" onclick="staffToggleProviderVerification('${p.id}',${!p.verified})">${p.verified ? "Retirer la vérification" : "Valider le prestataire"}</button>` : ""}
+    </article>`).join("");
+}
+
+async function staffToggleProviderVerification(providerId, verified) {
+    if (!hasPermission("validate_provider")) return toast("Permission de validation requise.");
+    if (!confirm(verified ? "Confirmer la validation de ce prestataire ?" : "Retirer la validation de ce prestataire ?")) return;
+    const { error } = await db.rpc("admin_set_provider_verified", { target_provider_id: providerId, new_verified: verified });
+    if (error) { console.error("Validation prestataire refusée", error); return toast("Modification impossible. Vérifiez vos permissions."); }
+    toast(verified ? "Prestataire vérifié." : "Vérification retirée.");
+    await loadAdminProviders();
+}
+
+async function loadAdminRequests() {
+    if (!adminAccess("view_requests")) return;
+    const box = getAdminList(); if (!box) return;
+    box.innerHTML = '<div class="empty-state">Chargement des demandes…</div>';
+    const { data, error } = await db.from("requests")
+        .select("id,client_name,client_phone,provider_name,category,description,location,date_wanted,status,is_sos,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+    if (error) { console.error("Liste demandes inaccessible", error); box.innerHTML = '<div class="empty-state">Impossible de charger les demandes.</div>'; return; }
+    if (!data?.length) { box.innerHTML = '<div class="empty-state">Aucune demande trouvée.</div>'; return; }
+    box.innerHTML = data.map(r => `<article class="admin-item">
+        <h4>${escapeHTML(r.category)} ${r.is_sos ? "· URGENCE SOS" : ""}</h4>
+        <p class="muted">${escapeHTML(r.client_name)} · ${escapeHTML(r.client_phone)} · ${escapeHTML(r.provider_name || "Sans prestataire")}</p>
+        <p>${escapeHTML(r.description)}</p>
+        <p class="muted">${escapeHTML(r.location || "Lieu non précisé")} · ${escapeHTML(r.date_wanted || "Date non précisée")}</p>
+        <p class="muted">Statut : <strong>${escapeHTML(r.status)}</strong> · ${new Date(r.created_at).toLocaleString("fr-FR")}</p>
+    </article>`).join("");
+}
+
+async function loadAdminSOSRequests() {
+    if (!adminAccess("manage_sos")) return;
+    const box = getAdminList(); if (!box) return;
+    box.innerHTML = '<div class="empty-state">Chargement des urgences…</div>';
+    const { data, error } = await db.rpc("staff_list_sos_cases");
+    if (error) { console.error("Liste SOS inaccessible", error); box.innerHTML = '<div class="empty-state">Impossible de charger les urgences SOS.</div>'; return; }
+    if (!data?.length) { box.innerHTML = '<div class="empty-state">Aucune urgence SOS enregistrée.</div>'; return; }
+    box.innerHTML = data.map(s => {
+        const status = s.case_status || "nouvelle";
+        const actions = status === "nouvelle"
+            ? `<button class="btn-secondary" onclick="updateSOSCase('${s.id}','en_cours')">Prendre en charge</button>`
+            : status === "en_cours"
+                ? `<button class="btn-secondary" onclick="updateSOSCase('${s.id}','résolue')">Marquer résolue</button><button class="btn-secondary" onclick="updateSOSCase('${s.id}','classée_sans_suite')">Classer sans suite</button>`
+                : "";
+        return `<article class="admin-item">
+            <h4>Urgence · ${escapeHTML(s.category)}</h4>
+            <p class="muted">${escapeHTML(s.client_name)} · ${escapeHTML(s.client_phone)} · ${escapeHTML(s.location || "Lieu non précisé")}</p>
+            <p>${escapeHTML(s.description)}</p>
+            <p class="muted">État SOS : <strong>${escapeHTML(status)}</strong> · Demande : ${escapeHTML(s.request_status)}</p>
+            ${s.case_note ? `<p class="muted">Note : ${escapeHTML(s.case_note)}</p>` : ""}
+            <button class="btn-secondary" onclick="loadAdminSOSHistory('${s.id}')">Historique</button>
+            ${actions}
+        </article>`;
+    }).join("");
+}
+
+async function updateSOSCase(requestId, status) {
+    if (!hasPermission("manage_sos")) return toast("Permission de gestion SOS requise.");
+    const note = prompt("Ajouter une note (facultatif) :") || "";
+    const { error } = await db.rpc("staff_update_sos_case", {
+        target_request_id: requestId, new_case_status: status, new_note: note.trim() || null
+    });
+    if (error) { console.error("Mise à jour SOS refusée", error); return toast("Mise à jour impossible. Vérifiez le statut et vos permissions."); }
+    toast("Dossier SOS mis à jour.");
+    await loadAdminSOSRequests();
+}
+
+async function loadAdminSOSHistory(requestId) {
+    if (!hasPermission("manage_sos")) return toast("Permission de gestion SOS requise.");
+    const { data, error } = await db.rpc("staff_list_sos_history", { target_request_id: requestId });
+    if (error) { console.error("Historique SOS inaccessible", error); return toast("Historique indisponible."); }
+    const history = (data || []).map(e =>
+        new Date(e.created_at).toLocaleString("fr-FR") + " · " + e.action +
+        (e.note ? " — " + e.note : "")
+    );
+    alert(history.length ? history.join("\\n") : "Aucun historique pour cette urgence.");
+}
+
+async function loadAdminModerators() {
+    if (!user?.is_admin) return toast("Réservé à l'administrateur.");
+    const box = getAdminList(); if (!box) return;
+    box.innerHTML = '<div class="empty-state">Chargement des modérateurs…</div>';
+    const { data, error } = await db.from("users")
+        .select("id,name,phone,city,is_moderator,permissions,suspended")
+        .order("created_at", { ascending: false }).limit(100);
+    if (error) { console.error("Liste modérateurs inaccessible", error); box.innerHTML = '<div class="empty-state">Impossible de charger les utilisateurs.</div>'; return; }
+    if (!data?.length) { box.innerHTML = '<div class="empty-state">Aucun utilisateur trouvé.</div>'; return; }
+    const permissions = ["view_users","view_providers","view_requests","manage_sos","suspend_user","validate_provider"];
+    box.innerHTML = data.map(u => {
+        if (u.is_admin) return "";
+        const p = u.permissions || {};
+        return `<article class="admin-item">
+            <h4>${escapeHTML(u.name)} · ${escapeHTML(u.phone)}</h4>
+            <p class="muted">${escapeHTML(u.city || "Ville non renseignée")} · ${u.suspended ? "Suspendu" : "Actif"}</p>
+            <label><input type="checkbox" id="mod-enabled-${u.id}" ${u.is_moderator ? "checked" : ""}> Activer le rôle modérateur</label>
+            <div class="admin-permissions" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0;">
+                ${permissions.map(key => `<label><input type="checkbox" id="perm-${key}-${u.id}" ${p[key] ? "checked" : ""}> ${key.replace(/_/g," ")}</label>`).join("")}
+            </div>
+            <button class="btn-secondary" onclick="saveModeratorPermissions('${u.id}')">Enregistrer les permissions</button>
+        </article>`;
+    }).join("") || '<div class="empty-state">Aucun utilisateur à gérer.</div>';
+}
+
+async function saveModeratorPermissions(userId) {
+    if (!user?.is_admin) return toast("Réservé à l'administrateur.");
+    const enabled = !!document.getElementById("mod-enabled-" + userId)?.checked;
+    const keys = ["view_users","view_providers","view_requests","manage_sos","suspend_user","validate_provider"];
+    const permissions = {};
+    keys.forEach(key => permissions[key] = !!document.getElementById("perm-" + key + "-" + userId)?.checked);
+    permissions.delete_user = false;
+    if (!enabled && keys.some(key => permissions[key])) {
+        if (!confirm("Le rôle modérateur sera désactivé et ses permissions effacées. Continuer ?")) return;
+    }
+    const { error } = await db.rpc("admin_update_user", {
+        target_user_id: userId, new_is_moderator: enabled,
+        new_permissions: enabled ? permissions : null, new_suspended: null
+    });
+    if (error) { console.error("Modification des permissions refusée", error); return toast("Enregistrement impossible."); }
+    toast(enabled ? "Permissions du modérateur enregistrées." : "Rôle modérateur désactivé.");
+    await loadAdminModerators();
+}
+
+async function loadSubscriptionRequests() {
+    if (!user?.is_admin) return toast("Réservé à l'administrateur.");
+    const box = getAdminList(); if (!box) return;
+    box.innerHTML = '<div class="empty-state">Chargement des demandes d’abonnement…</div>';
+    const { data, error } = await db.rpc("admin_list_subscription_requests");
+    if (error) { console.error("Demandes d’abonnement inaccessibles", error); box.innerHTML = '<div class="empty-state">Impossible de charger les demandes d’abonnement.</div>'; return; }
+    if (!data?.length) { box.innerHTML = '<div class="empty-state">Aucune demande d’abonnement en attente.</div>'; return; }
+    box.innerHTML = data.map(p => `<article class="admin-item">
+        <h4>${escapeHTML(p.name)} · ${escapeHTML(p.category)}</h4>
+        <p class="muted">${escapeHTML(p.city || "")} · Offre demandée : ${escapeHTML(p.subscription_requested_plan || "Non précisée")}</p>
+        <p class="muted">${p.subscription_requested_at ? new Date(p.subscription_requested_at).toLocaleString("fr-FR") : ""}</p>
+        <button class="btn-primary" onclick="activateProviderSubscription('${p.id}')">Activer un mois</button>
+        <button class="btn-secondary" onclick="clearProviderSubscriptionRequest('${p.id}')">Effacer la demande</button>
+    </article>`).join("");
+}
+
+async function activateProviderSubscription(providerId) {
+    if (!user?.is_admin || !confirm("Activer un abonnement mensuel pour ce prestataire ?")) return;
+    const { error } = await db.rpc("admin_activate_subscription", { target_provider_id: providerId });
+    if (error) { console.error("Activation abonnement refusée", error); return toast("Activation impossible."); }
+    toast("Abonnement activé pour un mois.");
+    await loadSubscriptionRequests();
+}
+
+async function clearProviderSubscriptionRequest(providerId) {
+    if (!user?.is_admin || !confirm("Effacer cette demande d’abonnement ?")) return;
+    const { error } = await db.rpc("admin_clear_subscription_request", { target_provider_id: providerId });
+    if (error) { console.error("Effacement demande abonnement refusé", error); return toast("Opération impossible."); }
+    toast("Demande d’abonnement effacée.");
+    await loadSubscriptionRequests();
+}
+
 /* ========== COMMUNAUTÉ, IDÉES, FAVORIS ET SUPPORT ========== */
 async function loadIdeas(){
  const composer=document.getElementById("ideaComposer"),list=document.getElementById("ideasList");if(!composer||!list)return;
