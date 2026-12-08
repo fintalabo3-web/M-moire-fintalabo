@@ -1356,8 +1356,27 @@ async function displayMyRequests() {
         if (window.lucide) lucide.createIcons();
         return;
     }
+
+    const completedIds = data.filter(r => r.status === "terminée").map(r => r.id);
+    let reviewedIds = new Set();
+    let reviewLookupFailed = false;
+    if (completedIds.length) {
+        const { data: reviews, error: reviewError } = await db.from("reviews")
+            .select("request_id").in("request_id", completedIds);
+        if (reviewError) {
+            console.error("Vérification des avis impossible :", reviewError);
+            reviewLookupFailed = true;
+        } else {
+            reviewedIds = new Set((reviews || []).map(review => review.request_id));
+        }
+    }
+
     box.innerHTML = data.map(r => {
         const date = r.created_at ? new Date(r.created_at).toLocaleString("fr-FR") : "";
+        const reviewAction = r.status !== "terminée" ? "" :
+            reviewedIds.has(r.id) ? `<p class="muted" style="margin-top:8px;">Avis déjà envoyé</p>` :
+            reviewLookupFailed ? `<p class="muted" style="margin-top:8px;">Vérification de l'avis indisponible. Réessayez plus tard.</p>` :
+            `<button class="btn-secondary full" style="margin-top:8px;" onclick="openLeaveReview('${r.id}')">Laisser un avis</button>`;
         return `
             <div class="card">
                 <h3 style="margin-bottom:4px;">${escapeHTML(r.provider_name || "Prestataire")}</h3>
@@ -1365,10 +1384,25 @@ async function displayMyRequests() {
                 <p class="muted" style="font-size:0.78rem;">${date}</p>
                 <p style="margin-top:8px;">${escapeHTML(r.description || "")}</p>
                 ${r.provider_id ? `<button class="btn-secondary full" style="margin-top:10px;"
-                    onclick="startChatFromRequest('${r.id}','${r.provider?.user_id || ""}',decodeURIComponent('${encodeInlineArg(r.provider_name || "Prestataire")}'))">Message</button>` : ""}
-                ${r.status === "terminée" ? `<button class="btn-secondary full" style="margin-top:8px;" onclick="openLeaveReview('${r.id}')">Laisser un avis</button>` : ""}
+                    onclick="startChatFromRequest('${r.id}','',decodeURIComponent('${encodeInlineArg(r.provider_name || "Prestataire")}'))">Message</button>` : ""}
+                ${r.status === "envoyée" ? `<button class="btn-secondary full" style="margin-top:8px;" onclick="cancelClientRequest('${r.id}')">Annuler la demande</button>` : ""}
+                ${reviewAction}
             </div>`;
     }).join("");
+}
+
+async function cancelClientRequest(requestId) {
+    if (!user || !requestId) return;
+    if (!confirm("Annuler cette demande en attente ? Cette action ne pourra pas être annulée.")) return;
+    const { error } = await db.rpc("cancel_client_service_request", {
+        target_request_id: requestId
+    });
+    if (error) {
+        console.error("Annulation de demande impossible :", error);
+        return toast("Impossible d'annuler cette demande. Elle a peut-être déjà été acceptée.");
+    }
+    toast("Demande annulée.");
+    await displayMyRequests();
 }
 
 async function displayReceivedRequests() {
