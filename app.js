@@ -398,34 +398,41 @@ async function register() {
     if (referral.length > 30) return toast("Code de parrainage invalide.");
 
     const email = phoneToEmail(phone);
-    const { data, error } = await db.auth.signUp({ email, password });
+    const referralCode = await generateUniqueReferralCode(name);
+    const { data, error } = await db.auth.signUp({
+        email,
+        password,
+        options: {
+            data: {
+                fasoservice_signup: true,
+                name,
+                phone: phoneDigits,
+                city,
+                role,
+                referral_code: referralCode,
+                referred_by: referral || ""
+            }
+        }
+    });
     if (error) {
         console.error("Inscription impossible :", error);
         return toast("Inscription impossible. Vérifiez le numéro et réessayez.");
     }
     if (!data.user) return toast("Création du compte échouée.");
+
+    // Le profil est créé par le trigger Supabase à la création du compte,
+    // même si une confirmation e-mail est exigée avant la première connexion.
     if (!data.session) {
-        toast("Compte créé. Une confirmation est nécessaire avant de finaliser le profil.");
+        toast("Compte créé. Confirmez votre inscription si un e-mail vous est demandé, puis connectez-vous.");
         return;
     }
 
-    const referralCode = await generateUniqueReferralCode(name);
-    const { error: insertError } = await db.rpc("create_user_profile", {
-        new_name: name,
-        new_phone: phone,
-        new_city: city,
-        new_role: role,
-        new_referral_code: referralCode,
-        new_referred_by: referral || null
-    });
-
-    if (insertError) {
-        console.error(insertError);
-        await db.auth.signOut();
-        return toast("Erreur profil. Réessayez.");
-    }
-
     await loadCurrentUser(data.user.id);
+    if (!user) {
+        console.error("Profil FasoService absent après inscription.");
+        await db.auth.signOut();
+        return toast("Le compte est créé, mais le profil n'a pas pu être chargé. Contactez l'assistance.");
+    }
     lastUnreadCount = await getUnreadMessagesCount();
     startMessagePolling();
     toast("Compte créé !");
