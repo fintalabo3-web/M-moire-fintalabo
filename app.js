@@ -347,54 +347,90 @@ function filterCategories() {
 
 async function searchProvidersFromHome() {
     const input = document.getElementById("searchInput");
-    const term = input ? input.value.trim() : "";
-    if (!term) return;
+    const term = input ? input.value.trim().slice(0, 80) : "";
+    if (!term) {
+        input?.focus();
+        return;
+    }
 
+    // Split a phrase into a few meaningful words. Every word must match at
+    // least one searchable field, so "couturier Bobo" finds the right trade
+    // in the right town without building a raw PostgREST filter expression.
+    const tokens = [...new Set(term.toLocaleLowerCase("fr").split(/[\\s,;]+/).filter(Boolean))].slice(0, 4);
     currentCategory = "";
+    onlyAvailable = false;
+    onlyVerified = false;
+    const availableBtn = document.getElementById("availableFilter");
+    const verifiedBtn = document.getElementById("verifiedFilter");
+    availableBtn?.classList.remove("active");
+    verifiedBtn?.classList.remove("active");
+    const ratingFilter = document.getElementById("minimumRatingFilter");
+    const sortFilter = document.getElementById("providerSort");
+    if (ratingFilter) ratingFilter.value = "";
+    if (sortFilter) sortFilter.value = "recommended";
+
     const title = document.getElementById("categoryTitle");
     if (title) title.textContent = `Résultats : ${term}`;
+    const cityFilter = document.getElementById("cityFilter");
+    if (cityFilter) cityFilter.value = "";
     showPage("providers");
 
     const list = document.getElementById("providerList");
     if (!list) return;
-    list.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
+    list.innerHTML = `<div class="empty-state"><p>Recherche en cours…</p></div>`;
+    const count = document.getElementById("providerResultsCount");
+    if (count) count.textContent = "";
 
-    // Search each field separately so user input never becomes part of
-    // a raw PostgREST .or() filter expression.
-    const pattern = `%${term}%`;
     const providerFields = "id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json";
-    const [nameRes, categoryRes, cityRes, districtRes, descriptionRes] = await Promise.all([
-        db.from("providers").select(providerFields).ilike("name", pattern),
-        db.from("providers").select(providerFields).ilike("category", pattern),
-        db.from("providers").select(providerFields).ilike("city", pattern),
-        db.from("providers").select(providerFields).ilike("district", pattern),
-        db.from("providers").select(providerFields).ilike("description", pattern)
-    ]);
+    const searchableFields = ["name", "category", "city", "district", "description"];
 
-    const firstError = nameRes.error || categoryRes.error || cityRes.error || districtRes.error || descriptionRes.error;
-    if (firstError) {
-        console.error(firstError);
-        list.innerHTML = `<div class="empty-state"><p>Erreur de chargement</p></div>`;
-        return;
-    }
+    try {
+        const tokenResults = await Promise.all(tokens.map(async token => {
+            const pattern = `%${token}%`;
+            const results = await Promise.all(searchableFields.map(field =>
+                db.from("providers").select(providerFields).ilike(field, pattern)
+            ));
+            const failed = results.find(result => result.error);
+            if (failed) throw failed.error;
+            const matches = new Map();
+            results.forEach(result => (result.data || []).forEach(provider => matches.set(provider.id, provider)));
+            return matches;
+        }));
 
-    const providersById = new Map();
-    [...(nameRes.data || []), ...(categoryRes.data || []), ...(cityRes.data || []), ...(districtRes.data || []), ...(descriptionRes.data || [])]
-        .forEach(provider => providersById.set(provider.id, provider));
-    const data = [...providersById.values()].sort((a, b) => {
-        const rating = (Number(b.rating) || 0) - (Number(a.rating) || 0);
-        if (rating) return rating;
-        const verified = Number(Boolean(b.verified)) - Number(Boolean(a.verified));
-        return verified || (Number(b.completed_requests) || 0) - (Number(a.completed_requests) || 0);
-    });
+        // Intersect token matches: all words must be represented somewhere
+        // in the provider's name, trade, city, district or description.
+        let providersById = tokenResults[0] || new Map();
+        for (const matches of tokenResults.slice(1)) {
+            providersById = new Map([...providersById].filter(([id]) => matches.has(id)));
+        }
 
-    if (!data.length) {
-        list.innerHTML = `<div class="empty-state"><i data-lucide="user-x"></i><p>Aucun prestataire trouvé</p></div>`;
+        const data = [...providersById.values()].sort((a, b) => {
+            const rating = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+            if (rating) return rating;
+            const verified = Number(Boolean(b.verified)) - Number(Boolean(a.verified));
+            return verified || (Number(b.completed_requests) || 0) - (Number(a.completed_requests) || 0);
+        });
+
+        if (count) count.textContent = `${data.length} prestataire${data.length > 1 ? "s" : ""} trouvé${data.length > 1 ? "s" : ""}`;
+        if (!data.length) {
+            list.innerHTML = `<div class="empty-state"><i data-lucide="search-x"></i><p>Aucun prestataire ne correspond à « ${escapeHTML(term)} ».</p><p class="muted">Essayez un métier, un nom, une ville ou un quartier. Vous pouvez aussi saisir moins de mots.</p><button class="btn-secondary" type="button" onclick="resetHomeSearch()">Effacer la recherche</button></div>`;
+            if (window.lucide) lucide.createIcons();
+            return;
+        }
+        list.innerHTML = data.map(provider => renderProviderCard(provider)).join("");
         if (window.lucide) lucide.createIcons();
-        return;
+    } catch (error) {
+        console.error(error);
+        list.innerHTML = `<div class="empty-state"><p>La recherche n'a pas pu aboutir. Vérifiez votre connexion puis réessayez.</p><button class="btn-secondary" type="button" onclick="searchProvidersFromHome()">Réessayer</button></div>`;
     }
-    list.innerHTML = data.map(p => renderProviderCard(p)).join("");
-    if (window.lucide) lucide.createIcons();
+}
+
+function resetHomeSearch() {
+    const input = document.getElementById("searchInput");
+    if (input) input.value = "";
+    filterCategories();
+    showPage("home");
+    input?.focus();
 }
 
 /* ========== AUTH ========== */
