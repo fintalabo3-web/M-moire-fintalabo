@@ -751,7 +751,7 @@ async function openPublicProfile(providerId) {
     const [servicesRes, galleryRes, reviewsRes] = await Promise.all([
         db.from("services").select("*").eq("provider_id", p.id).order("created_at"),
         db.from("gallery").select("*").eq("provider_id", p.id).order("created_at", { ascending: false }),
-        db.from("reviews").select("rating,comment,created_at").eq("provider_id", p.id).order("created_at", { ascending: false }).limit(5)
+        db.from("reviews").select("rating,comment,created_at", { count: "exact" }).eq("provider_id", p.id).order("created_at", { ascending: false }).limit(5)
     ]);
 
     if (servicesRes.error) console.error("Chargement des services impossible", servicesRes.error);
@@ -797,14 +797,32 @@ async function openPublicProfile(providerId) {
            </div>`
         : `<div class="profile-gallery-empty"><i data-lucide="images"></i><strong>Pas encore de réalisation publiée</strong><p>Les photos des travaux réalisés aideront les clients à découvrir votre savoir-faire.</p></div>`;
 
+    const reviewCount = Number(reviewsRes.count ?? reviews.length);
+    const numericRating = Number(p.rating);
+    const ratingForStars = Number.isFinite(numericRating) ? Math.max(0, Math.min(5, Math.round(numericRating))) : 0;
+    const reviewSummaryHtml = reviewCount
+        ? `<div class="profile-review-summary">
+                <div class="profile-review-average">${Number.isFinite(numericRating) ? numericRating.toFixed(1) : "—"}</div>
+                <div class="profile-review-summary-copy">
+                    <div class="profile-review-summary-stars" aria-label="Note moyenne sur 5">${"★".repeat(ratingForStars)}${"☆".repeat(5 - ratingForStars)}</div>
+                    <strong>Note moyenne</strong>
+                    <span>${reviewCount} avis client${reviewCount > 1 ? "s" : ""}</span>
+                </div>
+            </div>`
+        : "";
     const reviewsHtml = reviews.length
-        ? reviews.map(r => `
+        ? reviews.map(r => {
+            const score = Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0)));
+            return `
             <article class="profile-review">
-                <div class="profile-review-stars" aria-label="Note ${r.rating} sur 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</div>
-                ${r.comment ? `<p>${escapeHTML(r.comment)}</p>` : '<p class="profile-empty-note">Avis sans commentaire</p>'}
-                <time>${r.created_at ? new Date(r.created_at).toLocaleDateString("fr-FR") : ""}</time>
-            </article>`).join("")
-        : `<p class="profile-empty-note">Ce prestataire n'a pas encore reçu d'avis.</p>`;
+                <div class="profile-review-topline">
+                    <div class="profile-review-stars" role="img" aria-label="Note ${score} sur 5">${"★".repeat(score)}${"☆".repeat(5 - score)}</div>
+                    <time>${r.created_at ? new Date(r.created_at).toLocaleDateString("fr-FR") : ""}</time>
+                </div>
+                ${r.comment ? `<p>${escapeHTML(r.comment)}</p>` : '<p class="profile-empty-note">Avis sans commentaire écrit.</p>'}
+            </article>`;
+        }).join("")
+        : `<div class="profile-reviews-empty"><i data-lucide="message-square-text"></i><strong>Aucun avis pour le moment</strong><p>Les avis sont publiés après une prestation terminée et aident les prochains clients à choisir en confiance.</p></div>`;
 
     const coverPhoto = safeHttpUrl(p.cover_photo_url);
     const locationText = [p.city, p.district].filter(Boolean).map(escapeHTML).join(" · ");
@@ -855,7 +873,7 @@ async function openPublicProfile(providerId) {
         ${p.description ? `<section class="card profile-section-card"><h3>À propos</h3><p class="profile-description">${escapeHTML(p.description)}</p></section>` : ""}
         <section class="card profile-section-card"><h3>Services proposés</h3><div class="profile-services-list">${servicesHtml}</div></section>
         <section class="card profile-section-card"><h3>Réalisations</h3>${galleryHtml}</section>
-        <section class="card profile-section-card"><h3>Avis des clients</h3><div class="profile-reviews-list">${reviewsHtml}</div></section>`;
+        <section class="card profile-section-card profile-reviews-card"><div class="profile-reviews-heading"><h3>Avis des clients</h3><span>Retours après prestation</span></div>${reviewSummaryHtml}<div class="profile-reviews-list">${reviewsHtml}</div>${reviewCount > reviews.length ? `<p class="profile-reviews-more">Affichage des ${reviews.length} avis les plus récents sur ${reviewCount}.</p>` : ""}</section>`;
 
     if (window.lucide) lucide.createIcons();
 }
