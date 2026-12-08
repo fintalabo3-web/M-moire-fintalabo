@@ -954,3 +954,41 @@ body[data-theme="dark"] .provider-edit-intro{background:#1d3a2a}
 .provider-service-manage-actions button{padding:6px 9px;font-size:10px}
 @media(max-width:380px){.public-service-grid{grid-template-columns:1fr}.provider-service-manage-card{flex-direction:column}.provider-service-manage-actions{flex-direction:row;width:100%}.provider-service-manage-actions button{flex:1}}
 body[data-theme="dark"] .public-service-card{background:var(--surface-2)}
+
+
+/* Galerie de réalisations : affichage public et gestion mobile */
+.profile-gallery-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+.profile-gallery-heading span{font-size:11px;font-weight:800;color:var(--ink)}
+.profile-gallery-heading small{font-size:9px;color:var(--ink-soft);text-align:right}
+.profile-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.profile-gallery-item{position:relative;display:block;overflow:hidden;aspect-ratio:1;border-radius:13px;background:var(--surface-2);isolation:isolate}
+.profile-gallery-item img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
+.profile-gallery-item:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.profile-gallery-zoom{position:absolute;right:7px;top:7px;display:grid;place-items:center;width:27px;height:27px;border-radius:9px;background:#10251dcc;color:white}
+.profile-gallery-zoom svg{width:14px;height:14px}
+.profile-gallery-caption{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 7px;background:linear-gradient(transparent,#000b);color:white;font-size:10px;line-height:1.3}
+.profile-gallery-empty,.gallery-manager-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:7px;padding:20px 12px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+.profile-gallery-empty>svg,.gallery-manager-empty>svg{width:28px;height:28px;color:var(--green)}
+.profile-gallery-empty strong{font-size:12px;color:var(--ink)}
+.profile-gallery-empty p,.gallery-manager-empty small{max-width:290px;margin:0;font-size:10px;line-height:1.5;color:var(--ink-soft)}
+.gallery-manager-card{display:flex;flex-direction:column;gap:12px}
+.gallery-manager-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.gallery-manager-heading h3{margin:0 0 4px;font-size:15px}
+.gallery-manager-heading p{margin:0;font-size:10px;line-height:1.45;color:var(--ink-soft)}
+.gallery-count{flex:none;padding:5px 9px;border-radius:99px;background:var(--green-soft);color:var(--green);font-size:10px;font-weight:800}
+.gallery-manager-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gallery-manage-item{position:relative;aspect-ratio:1;min-width:0;overflow:hidden;border-radius:12px;background:var(--surface-2)}
+.gallery-manage-item>a{display:block;width:100%;height:100%}
+.gallery-manage-item img{display:block;width:100%;height:100%;object-fit:cover}
+.gallery-manage-zoom{position:absolute;left:6px;bottom:6px;display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#10251dcc;color:white}
+.gallery-manage-zoom svg{width:13px;height:13px}
+.gallery-delete-btn{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:29px;height:29px;border:0;border-radius:9px;background:#b42318;color:white;box-shadow:0 2px 8px #0003}
+.gallery-delete-btn svg{width:15px;height:15px}
+.gallery-upload-label{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:1px dashed var(--green);border-radius:12px;color:var(--green);font-size:12px;font-weight:750;cursor:pointer}
+.gallery-upload-label svg{width:17px;height:17px}
+.gallery-file-input{width:100%;max-width:100%;font-size:11px;color:var(--ink-soft)}
+.gallery-upload-hint{font-size:10px;line-height:1.45;color:var(--ink-soft)}
+.gallery-upload-button{margin-top:2px}
+@media(hover:hover){.profile-gallery-item:hover img{transform:scale(1.04)}}
+@media(max-width:360px){.profile-gallery-grid,.gallery-manager-grid{gap:5px}.profile-gallery-item{border-radius:9px}.gallery-delete-btn{width:25px;height:25px}}
+@media(prefers-reduced-motion:reduce){.profile-gallery-item img{transition:none}}
