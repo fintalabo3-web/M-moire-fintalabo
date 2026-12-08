@@ -927,3 +927,30 @@ body[data-theme="dark"] .auth-card input:not([type="hidden"]){background:#1d2c23
 body[data-theme="dark"] .provider-edit-intro{background:#1d3a2a}
 @media(max-width:420px){.profile-guidance{padding:13px}.profile-guidance-list{grid-template-columns:1fr;gap:8px}.profile-guidance-list li small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.profile-guidance-track span{transition:none}}
+
+
+/* Cartes de services publics et gestion prestataire */
+.public-service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.public-service-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:13px;border:1px solid var(--line);border-radius:15px;background:var(--surface-2);gap:8px}
+.public-service-card-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.public-service-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:var(--green-soft);color:var(--green)}
+.public-service-icon svg{width:17px;height:17px}
+.public-service-price{font-size:12px;font-weight:850;color:var(--green);text-align:right}
+.public-service-card h4{margin:0;font-size:13px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.public-service-card>p{margin:0;color:var(--ink-soft);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.public-service-card>p.public-service-no-description{font-style:italic}
+.public-service-unit{margin-top:auto;padding:4px 8px;border-radius:99px;background:var(--surface);color:var(--ink-soft);font-size:9px;text-transform:capitalize}
+.public-services-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:20px 12px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+.public-services-empty>svg{width:25px;height:25px;color:var(--green)}
+.public-services-empty p{margin:0;color:var(--ink);font-size:12px;font-weight:700}
+.public-services-empty small{color:var(--ink-soft);font-size:10px;line-height:1.45}
+.provider-service-manage-card{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.provider-service-manage-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.provider-service-manage-copy>strong{font-size:13px;color:var(--ink);overflow-wrap:anywhere}
+.provider-service-manage-copy>span{font-size:12px;font-weight:800;color:var(--green)}
+.provider-service-manage-copy>span small{font-size:10px;font-weight:500;color:var(--ink-soft)}
+.provider-service-manage-copy>p{margin:0;font-size:11px;line-height:1.45;color:var(--ink-soft);overflow-wrap:anywhere}
+.provider-service-manage-actions{display:flex;flex-direction:column;gap:6px;flex:none}
+.provider-service-manage-actions button{padding:6px 9px;font-size:10px}
+@media(max-width:380px){.public-service-grid{grid-template-columns:1fr}.provider-service-manage-card{flex-direction:column}.provider-service-manage-actions{flex-direction:row;width:100%}.provider-service-manage-actions button{flex:1}}
+body[data-theme="dark"] .public-service-card{background:var(--surface-2)}
