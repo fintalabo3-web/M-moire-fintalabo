@@ -249,7 +249,13 @@ function renderBottomNav() {
             </button>
         `;
     }
+    nav.querySelectorAll(".nav-item").forEach(item => {
+        item.type = "button";
+        const icon = item.querySelector("i");
+        if (icon) icon.setAttribute("aria-hidden", "true");
+    });
     if (window.lucide) lucide.createIcons();
+    updateBottomNav(currentMode === "client" ? "home" : "dashboard");
     updateMessageBadge();
     updateNotificationBadge();
 }
