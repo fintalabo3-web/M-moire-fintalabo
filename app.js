@@ -640,7 +640,7 @@ function renderProviderCard(p) {
                 <div class="rating">
                     <i data-lucide="star" style="width:14px;height:14px;"></i>
                     ${rating}
-                    <span style="color:var(--ink-soft);font-weight:400;margin-left:3px;">(${p.completed_requests || 0})</span>
+                    <span style="color:var(--ink-soft);font-weight:400;margin-left:3px;">· ${Number(p.completed_requests || 0)} demande(s) terminée(s)</span>
                 </div>
                 ${p.available ? '<span class="badge-available">Disponible</span>' : ""}
             </div>
@@ -718,7 +718,7 @@ async function openPublicProfile(providerId) {
             <h2 style="margin-bottom:4px;">${escapeHTML(p.name)}</h2>
             <p class="muted">${escapeHTML(p.category)} · ${escapeHTML(p.city || "")}${p.district ? " · " + escapeHTML(p.district) : ""}</p>
             <p style="margin-top:8px;">
-                ★ ${rating} <span class="muted">(${p.completed_requests || 0})</span>
+                ★ ${rating} <span class="muted">· ${Number(p.completed_requests || 0)} demande(s) terminée(s)</span>
                 ${p.verified ? ' · <span style="color:var(--green);font-weight:600;">Vérifié</span>' : ""}
             </p>
             ${priceText ? `<p style="margin-top:8px;font-weight:700;color:var(--green);">${priceText}</p>` : ""}
