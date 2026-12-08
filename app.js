@@ -14,6 +14,7 @@ let currentProvider = null;
 let currentCategory = "";
 let onlyAvailable = false;
 let editingProviderId = null;
+let editingServiceId = null;
 let myRequestsCache = {};
 let reviewTargetRequestId = null;
 let reviewSelectedRating = 0;
@@ -1133,6 +1134,7 @@ async function loadServicesManager(providerId) {
     const box = document.getElementById("servicesManagerBox");
     if (!box || !providerId) {
         if (box) box.innerHTML = "";
+        editingServiceId = null;
         return;
     }
     const { data, error } = await db.from("services").select("*").eq("provider_id", providerId).order("created_at");
@@ -1142,31 +1144,83 @@ async function loadServicesManager(providerId) {
         return;
     }
     const list = (data || []).map(s => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);">
-            <div>
-                <strong>${escapeHTML(s.name)}</strong>
-                <span class="muted"> — ${Number(s.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(s.unit || "forfait")}</span>
+        <div style="padding:10px 0;border-bottom:1px solid var(--line);">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div style="min-width:0;">
+                    <strong>${escapeHTML(s.name)}</strong>
+                    <span class="muted"> — ${Number(s.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(s.unit || "forfait")}</span>
+                    ${s.description ? `<p class="muted" style="font-size:0.82rem;margin-top:3px;">${escapeHTML(s.description)}</p>` : ""}
+                </div>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                    <button class="btn-secondary" style="padding:4px 9px;font-size:0.75rem;" onclick="editService('${s.id}')">Modifier</button>
+                    <button class="btn-secondary" style="padding:4px 9px;font-size:0.75rem;" onclick="deleteService('${s.id}')">Supprimer</button>
+                </div>
             </div>
-            <button class="btn-secondary" style="padding:4px 10px;font-size:0.75rem;" onclick="deleteService('${s.id}')">✕</button>
         </div>`).join("");
 
     box.innerHTML = `
         <div class="card">
-            <h3 style="margin-bottom:8px;">Services</h3>
-            ${list || `<p class="muted">Aucun service</p>`}
-            <label style="margin-top:12px;">Nom</label>
-            <input id="svcName" type="text" placeholder="Ex : Installation">
-            <label>Prix (FCFA)</label>
-            <input id="svcPrice" type="number" min="0" placeholder="5000">
-            <label>Unité</label>
-            <select id="svcUnit">
-                <option value="forfait">Forfait</option>
-                <option value="heure">Heure</option>
-                <option value="jour">Jour</option>
-                <option value="prestation">Prestation</option>
-            </select>
-            <button class="btn-secondary full" style="margin-top:10px;" onclick="addService()">Ajouter un service</button>
+            <h3 style="margin-bottom:8px;">Mes services</h3>
+            ${list || `<p class="muted">Aucun service ajouté pour le moment.</p>`}
+            <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px;">
+                <h4 id="svcFormTitle" style="margin-bottom:8px;">Ajouter un service</h4>
+                <label for="svcName">Nom du service</label>
+                <input id="svcName" type="text" maxlength="100" placeholder="Ex. : Installation">
+                <label for="svcPrice">Prix (FCFA)</label>
+                <input id="svcPrice" type="number" min="1" step="1" inputmode="numeric" placeholder="5000">
+                <label for="svcUnit">Unité</label>
+                <select id="svcUnit">
+                    <option value="forfait">Forfait</option>
+                    <option value="heure">Heure</option>
+                    <option value="jour">Jour</option>
+                    <option value="prestation">Prestation</option>
+                </select>
+                <label for="svcDescription">Description (facultatif)</label>
+                <textarea id="svcDescription" rows="2" maxlength="500" placeholder="Précisez ce qui est inclus dans ce service..."></textarea>
+                <button id="svcSaveBtn" class="btn-secondary full" style="margin-top:10px;" onclick="addService()">Ajouter le service</button>
+                <button id="svcCancelBtn" class="btn-secondary full" style="margin-top:6px;display:none;" onclick="cancelServiceEdit()">Annuler la modification</button>
+            </div>
         </div>`;
+}
+
+async function editService(id) {
+    if (!editingProviderId) return toast("Profil prestataire introuvable.");
+    const { data, error } = await db.from("services")
+        .select("id,provider_id,name,price,unit,description")
+        .eq("id", id)
+        .eq("provider_id", editingProviderId)
+        .maybeSingle();
+    if (error || !data) {
+        console.error("Chargement du service à modifier impossible", error);
+        return toast("Ce service est introuvable ou inaccessible.");
+    }
+    editingServiceId = data.id;
+    document.getElementById("svcName").value = data.name || "";
+    document.getElementById("svcPrice").value = data.price ?? "";
+    document.getElementById("svcUnit").value = data.unit || "forfait";
+    document.getElementById("svcDescription").value = data.description || "";
+    document.getElementById("svcFormTitle").textContent = "Modifier le service";
+    document.getElementById("svcSaveBtn").textContent = "Enregistrer les modifications";
+    document.getElementById("svcCancelBtn").style.display = "block";
+    document.getElementById("svcName").focus();
+}
+
+function cancelServiceEdit() {
+    editingServiceId = null;
+    const name = document.getElementById("svcName");
+    const price = document.getElementById("svcPrice");
+    const unit = document.getElementById("svcUnit");
+    const description = document.getElementById("svcDescription");
+    if (name) name.value = "";
+    if (price) price.value = "";
+    if (unit) unit.value = "forfait";
+    if (description) description.value = "";
+    const title = document.getElementById("svcFormTitle");
+    const save = document.getElementById("svcSaveBtn");
+    const cancel = document.getElementById("svcCancelBtn");
+    if (title) title.textContent = "Ajouter un service";
+    if (save) save.textContent = "Ajouter le service";
+    if (cancel) cancel.style.display = "none";
 }
 
 async function addService() {
@@ -1174,18 +1228,56 @@ async function addService() {
     const name = document.getElementById("svcName")?.value.trim();
     const price = Number(document.getElementById("svcPrice")?.value);
     const unit = document.getElementById("svcUnit")?.value || "forfait";
+    const description = document.getElementById("svcDescription")?.value.trim() || null;
     if (!name || name.length < 2 || name.length > 100) return toast("Le nom du service doit contenir entre 2 et 100 caractères.");
     if (!Number.isSafeInteger(price) || price <= 0) return toast("Le prix doit être un nombre entier positif en FCFA.");
     if (!["forfait", "heure", "jour", "prestation"].includes(unit)) return toast("Unité de service invalide.");
-    const { error } = await db.rpc("add_provider_service", {
-        new_provider_id: editingProviderId,
-        new_name: name,
-        new_price: price,
-        new_unit: unit
-    });
-    if (error) { console.error("Ajout du service impossible", error); return toast("Impossible d’ajouter ce service. Vérifiez le prix et réessayez."); }
-    toast("Service ajouté");
-    loadServicesManager(editingProviderId);
+    if (description && description.length > 500) return toast("La description ne peut pas dépasser 500 caractères.");
+
+    let result;
+    if (editingServiceId) {
+        result = await db.rpc("update_provider_service", {
+            target_service_id: editingServiceId,
+            new_name: name,
+            new_price: price,
+            new_unit: unit,
+            new_description: description
+        });
+    } else {
+        result = await db.rpc("add_provider_service", {
+            new_provider_id: editingProviderId,
+            new_name: name,
+            new_price: price,
+            new_unit: unit
+        });
+        if (!result.error && description) {
+            const created = await db.from("services")
+                .select("id")
+                .eq("provider_id", editingProviderId)
+                .eq("name", name)
+                .eq("price", price)
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            if (created.data?.id) {
+                const saved = await db.rpc("update_provider_service", {
+                    target_service_id: created.data.id,
+                    new_name: name,
+                    new_price: price,
+                    new_unit: unit,
+                    new_description: description
+                });
+                if (saved.error) result = saved;
+            }
+        }
+    }
+    if (result.error) {
+        console.error("Enregistrement du service impossible", result.error);
+        return toast("Impossible d’enregistrer ce service. Vérifiez les informations et réessayez.");
+    }
+    toast(editingServiceId ? "Service modifié." : "Service ajouté.");
+    editingServiceId = null;
+    await loadServicesManager(editingProviderId);
 }
 
 async function deleteService(id) {
@@ -1193,8 +1285,13 @@ async function deleteService(id) {
     const { error } = await db.rpc("delete_provider_service", {
         target_service_id: id
     });
-    if (error) { console.error("Suppression du service impossible", error); return toast("Impossible de supprimer ce service. Réessayez."); }
-    loadServicesManager(editingProviderId);
+    if (error) {
+        console.error("Suppression du service impossible", error);
+        return toast("Impossible de supprimer ce service. Réessayez.");
+    }
+    if (editingServiceId === id) editingServiceId = null;
+    toast("Service supprimé.");
+    await loadServicesManager(editingProviderId);
 }
 
 /* ========== DEMANDES ========== */
