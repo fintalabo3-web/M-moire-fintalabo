@@ -559,3 +559,77 @@ body[data-theme="dark"] .provider-card-status{background:#17231ceF;border-color:
 body[data-theme="dark"] .provider-card-status.is-unavailable{color:#c0c9c2}
 body[data-theme="dark"] .provider-card-profile-action{background:var(--surface-2);border-color:var(--line);color:#b8e7c8}
 body[data-theme="dark"] .provider-card-price{color:var(--ink)}
+
+
+/* Fiche publique prestataire — identité, confiance et contact */
+#publicProfileContent{gap:13px}
+#publicProfileContent .profile-hero-card{overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--surface);box-shadow:0 10px 28px rgba(17,55,35,.08)}
+.profile-cover{position:relative;height:150px;overflow:hidden;background:linear-gradient(120deg,#075c3a,#0b8b50 58%,#d99a2b)}
+.profile-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-cover-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(3,48,29,.42),rgba(3,48,29,.05)),linear-gradient(0deg,rgba(3,48,29,.25),transparent 65%)}
+.profile-back-button{position:absolute;top:12px;left:12px;display:grid;place-items:center;width:38px;height:38px;border:1px solid #ffffff70;border-radius:12px;background:#ffffffdf;color:#075c3a}
+.profile-back-button svg{width:19px;height:19px}
+.profile-identity{position:relative;display:flex;align-items:flex-end;gap:13px;padding:0 17px 13px;margin-top:-38px}
+.profile-identity .profile-avatar{width:92px;height:92px;flex:none;margin:0;border:4px solid var(--surface);border-radius:22px;background:linear-gradient(135deg,#e6f4eb,#fff1d7);box-shadow:0 7px 18px #153b2420;font-size:34px}
+.profile-identity-copy{min-width:0;flex:1;padding-bottom:3px;text-align:left}
+.profile-name-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.profile-name-line h2{margin:0;font-size:clamp(19px,4.5vw,25px);line-height:1.18;overflow-wrap:anywhere;letter-spacing:-.5px}
+.profile-verified-badge{display:inline-flex;align-items:center;gap:3px;padding:4px 7px;border-radius:999px;background:#e4f5eb;color:#087a49;font-size:9px;font-weight:850;white-space:nowrap}
+.profile-verified-badge svg{width:13px;height:13px}
+.profile-trade{margin:5px 0 0;color:var(--green);font-size:12px;font-weight:850}
+.profile-location{display:flex;align-items:flex-start;gap:5px;margin:5px 0 0;color:var(--ink-soft);font-size:11px}
+.profile-location svg{width:14px;height:14px;flex:none;color:var(--ochre)}
+.profile-trust-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 15px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.profile-trust-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 5px;text-align:center}
+.profile-trust-item+.profile-trust-item{border-left:1px solid var(--line)}
+.profile-trust-item strong{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--ink);white-space:nowrap}
+.profile-trust-item strong svg{width:14px;height:14px;fill:#e9b64e;stroke:#b77917}
+.profile-trust-item span:not(.profile-status-dot){font-size:9px;color:var(--ink-soft);line-height:1.3}
+.profile-trust-item .is-online{color:var(--green)}
+.profile-trust-item .is-offline{color:var(--ink-soft)}
+.profile-status-dot{width:7px;height:7px;border-radius:50%;background:#20a45c}
+.is-offline .profile-status-dot{background:#9aa49d}
+.profile-price-line{padding:11px 16px;text-align:center;color:var(--green);font-size:14px;font-weight:900}
+.profile-primary-actions{display:grid;grid-template-columns:1.35fr 1fr;gap:9px}
+.profile-request-btn,.profile-favorite-btn{min-height:46px}
+.profile-request-btn svg{width:16px;height:16px}
+.profile-contact-card h3,.profile-section-card h3{margin:0 0 12px}
+.profile-contact-row{display:flex;gap:8px;margin-top:8px}
+.profile-call-btn,.profile-whatsapp-btn{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;min-height:43px;padding:9px;border-radius:12px;text-decoration:none;font-size:12px;font-weight:850}
+.profile-call-btn{border:1px solid var(--line);background:var(--surface-2);color:var(--green)}
+.profile-whatsapp-btn{border:1px solid #159653;background:#159653;color:#fff}
+.profile-call-btn svg,.profile-whatsapp-btn svg{width:16px;height:16px;flex:none}
+.profile-description{margin:0;color:var(--ink-soft);font-size:13px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.profile-services-list>div{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.profile-services-list>div:last-child{border-bottom:0;padding-bottom:0}
+.profile-services-list strong{font-size:13px}
+.profile-services-list .muted{margin:5px 0 0;font-size:11px;line-height:1.5}
+.profile-services-list>div>span{color:var(--green);font-size:11px;font-weight:900;white-space:nowrap}
+.profile-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.profile-gallery-item{display:block;overflow:hidden;aspect-ratio:1;border-radius:13px;background:var(--surface-2)}
+.profile-gallery-item img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
+.profile-gallery-item:hover img{transform:scale(1.05)}
+.profile-review{padding:11px 0;border-bottom:1px solid var(--line)}
+.profile-review:last-child{padding-bottom:0;border-bottom:0}
+.profile-review-stars{color:#c18722;letter-spacing:1px;font-size:14px}
+.profile-review p{margin:5px 0;color:var(--ink);font-size:12px;line-height:1.55}
+.profile-review time{display:block;color:var(--ink-soft);font-size:10px}
+.profile-empty-note{margin:0;color:var(--ink-soft);font-size:12px;line-height:1.5}
+#publicProfileContent .profile-section-card,#publicProfileContent .profile-contact-card{padding:17px}
+body[data-theme="dark"] #publicProfileContent .profile-hero-card{background:var(--surface);border-color:var(--line)}
+body[data-theme="dark"] .profile-verified-badge{background:#173c29;color:#a9e9bd}
+body[data-theme="dark"] .profile-back-button{background:#17231ceF;color:#b8e7c8;border-color:#ffffff30}
+body[data-theme="dark"] .profile-call-btn{background:var(--surface-2);border-color:var(--line);color:#b8e7c8}
+body[data-theme="dark"] .profile-whatsapp-btn{color:#fff}
+@media(max-width:430px){
+ .profile-cover{height:125px}
+ .profile-identity{gap:10px;padding-left:12px;padding-right:12px}
+ .profile-identity .profile-avatar{width:78px;height:78px;border-radius:19px}
+ .profile-name-line h2{font-size:18px}
+ .profile-trust-row{margin:0 10px}
+ .profile-trust-item strong{font-size:11px}
+ .profile-trust-item span:not(.profile-status-dot){font-size:8px}
+ .profile-primary-actions{grid-template-columns:1fr}
+ .profile-gallery-grid{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){.profile-gallery-item img{transition:none}}
