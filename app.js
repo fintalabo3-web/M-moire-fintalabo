@@ -668,42 +668,52 @@ async function loadProviders() {
 
 function renderProviderCard(p) {
     const initial = (p.name || "?").charAt(0).toUpperCase();
-    const rating = p.rating != null ? Number(p.rating).toFixed(1) : "—";
+    const ratingValue = p.rating != null && Number.isFinite(Number(p.rating)) ? Number(p.rating) : null;
+    const rating = ratingValue != null ? ratingValue.toFixed(1) : "Nouveau";
+    const completed = Number(p.completed_requests || 0);
     const priceText = p.price != null
         ? `${Number(p.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(p.price_unit || "forfait")}`
-        : "Prix non renseigné";
-    const isTop = p.rating && Number(p.rating) >= 4.5;
-    const cardClass = isTop ? "provider-card gold-card" : "provider-card";
+        : "Tarif à discuter";
+    const isTop = ratingValue != null && ratingValue >= 4.5 && completed > 0;
+    const phone = getBurkinaPhoneNumbers(p.phone)[0] || "";
+    const photo = p.photo_url ? safeHttpUrl(p.photo_url) : "";
+    const location = [p.city, p.district].filter(Boolean).map(escapeHTML).join(" · ");
+    const avatar = photo
+        ? `<img src="${photo}" alt="Photo de ${escapeHTML(p.name || "prestataire")}" loading="lazy" decoding="async">`
+        : (window.FSArt ? window.FSArt.person(p.category, true) : escapeHTML(initial));
 
     return `
-        <div class="${cardClass}" onclick="openPublicProfile('${p.id}')">
-            <div class="provider-top">
-                <div class="avatar">
-                    ${p.photo_url ? `<img src="${safeHttpUrl(p.photo_url)}" alt="Photo de ${escapeHTML(p.name || "prestataire")}" loading="lazy" decoding="async">` : (window.FSArt ? window.FSArt.person(p.category, true) : initial)}
-                </div>
-                <div class="provider-info">
-                    <h3>
-                        ${escapeHTML(p.name)}
-                        ${isTop ? '<span class="badge-gold">Top</span>' : ""}
-                        ${p.verified ? '<span class="badge-verified">✓ Vérifié</span>' : ""}
-                    </h3>
-                    <p class="provider-category">${escapeHTML(p.category || "")}</p>
-                    <div class="provider-meta">
-                        <i data-lucide="map-pin" style="width:12px;height:12px;"></i>
-                        ${escapeHTML(p.city || "")}${p.district ? " · " + escapeHTML(p.district) : ""}
+        <article class="provider-card-v2${isTop ? " is-top" : ""}" aria-label="Prestataire ${escapeHTML(p.name || "")}">
+            <button class="provider-card-open" type="button" onclick="openPublicProfile('${p.id}')" aria-label="Voir le profil de ${escapeHTML(p.name || "ce prestataire")}">
+                <div class="provider-card-visual">
+                    <div class="provider-card-avatar">${avatar}</div>
+                    <div class="provider-card-status ${p.available ? "is-available" : "is-unavailable"}">
+                        <span class="status-dot"></span>${p.available ? "Disponible" : "Indisponible"}
                     </div>
-                    <p class="provider-price">${priceText}</p>
+                    ${isTop ? '<span class="provider-card-top-label">★ Bien noté</span>' : ""}
                 </div>
-            </div>
-            <div class="provider-bottom">
-                <div class="rating">
-                    <i data-lucide="star" style="width:14px;height:14px;"></i>
-                    ${rating}
-                    <span style="color:var(--ink-soft);font-weight:400;margin-left:3px;">· ${Number(p.completed_requests || 0)} demande(s) terminée(s)</span>
+                <div class="provider-card-content">
+                    <div class="provider-card-heading">
+                        <h3>${escapeHTML(p.name || "Prestataire")}</h3>
+                        ${p.verified ? '<span class="provider-verified-mark" title="Profil vérifié" aria-label="Profil vérifié">✓</span>' : ""}
+                    </div>
+                    <p class="provider-card-trade">${escapeHTML(p.category || "Prestataire de services")}</p>
+                    <p class="provider-card-location">
+                        <i data-lucide="map-pin"></i>
+                        <span>${location || "Localisation non précisée"}</span>
+                    </p>
+                    <div class="provider-card-facts">
+                        <span class="provider-card-rating"><i data-lucide="star"></i><strong>${rating}</strong></span>
+                        <span class="provider-card-completed">${completed} prestation${completed > 1 ? "s" : ""} terminée${completed > 1 ? "s" : ""}</span>
+                    </div>
+                    <p class="provider-card-price">${priceText}</p>
                 </div>
-                ${p.available ? '<span class="badge-available">Disponible</span>' : ""}
+            </button>
+            <div class="provider-card-actions">
+                <button type="button" class="provider-card-profile-action" onclick="openPublicProfile('${p.id}')">Voir le profil <i data-lucide="arrow-right"></i></button>
+                ${phone ? `<a class="provider-card-contact-action" href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="Contacter ${escapeHTML(p.name || "le prestataire")} sur WhatsApp"><i data-lucide="message-circle"></i> Contacter</a>` : ""}
             </div>
-        </div>`;
+        </article>`;
 }
 
 async function openPublicProfile(providerId) {
