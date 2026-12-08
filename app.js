@@ -14,6 +14,8 @@ let currentProvider = null;
 let currentCategory = "";
 let onlyAvailable = false;
 let onlyVerified = false;
+let nearbyUserLocation = null;
+let sortByDistance = false;
 let editingProviderId = null;
 let editingServiceId = null;
 let myRequestsCache = {};
@@ -404,13 +406,14 @@ async function searchProvidersFromHome() {
             providersById = new Map([...providersById].filter(([id]) => matches.has(id)));
         }
 
-        const data = [...providersById.values()].sort((a, b) => {
+        let data = [...providersById.values()].sort((a, b) => {
             const rating = (Number(b.rating) || 0) - (Number(a.rating) || 0);
             if (rating) return rating;
             const verified = Number(Boolean(b.verified)) - Number(Boolean(a.verified));
             return verified || (Number(b.completed_requests) || 0) - (Number(a.completed_requests) || 0);
         });
 
+        data = sortProvidersByDistance(data);
         if (count) count.textContent = `${data.length} prestataire${data.length > 1 ? "s" : ""} trouvé${data.length > 1 ? "s" : ""}`;
         if (!data.length) {
             list.innerHTML = `<div class="empty-state"><i data-lucide="search-x"></i><p>Aucun prestataire ne correspond à « ${escapeHTML(term)} ».</p><p class="muted">Essayez un métier, un nom, une ville ou un quartier. Vous pouvez aussi saisir moins de mots.</p><button class="btn-secondary" type="button" onclick="resetHomeSearch()">Effacer la recherche</button></div>`;
@@ -683,6 +686,81 @@ function onCityFilterChange() {
     loadProviders();
 }
 
+function calculateProviderDistanceKm(provider) {
+    if (!nearbyUserLocation || provider.latitude == null || provider.longitude == null) return null;
+    const lat = Number(provider.latitude);
+    const lon = Number(provider.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    const radians = value => value * Math.PI / 180;
+    const dLat = radians(lat - nearbyUserLocation.latitude);
+    const dLon = radians(lon - nearbyUserLocation.longitude);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(nearbyUserLocation.latitude)) * Math.cos(radians(lat)) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function sortProvidersByDistance(providers) {
+    if (!sortByDistance || !nearbyUserLocation) return providers;
+    return [...providers].sort((a, b) => {
+        const da = calculateProviderDistanceKm(a);
+        const dbDistance = calculateProviderDistanceKm(b);
+        if (da == null && dbDistance == null) return 0;
+        if (da == null) return 1;
+        if (dbDistance == null) return -1;
+        return da - dbDistance;
+    });
+}
+
+function useMyLocationForNearby() {
+    if (!navigator.geolocation) {
+        alert("La géolocalisation n'est pas disponible sur cet appareil. Vous pouvez toujours rechercher par ville ou quartier.");
+        return;
+    }
+    const button = document.getElementById("nearbyFilter");
+    if (button) {
+        button.disabled = true;
+        button.classList.add("is-loading");
+        button.setAttribute("aria-busy", "true");
+    }
+    navigator.geolocation.getCurrentPosition(position => {
+        nearbyUserLocation = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+        };
+        sortByDistance = true;
+        if (button) {
+            button.disabled = false;
+            button.classList.remove("is-loading");
+            button.setAttribute("aria-busy", "false");
+            button.classList.add("active");
+            button.setAttribute("aria-pressed", "true");
+            button.innerHTML = '<i data-lucide="map-pin-check"></i> Près de moi';
+        }
+        loadProviders();
+    }, error => {
+        if (button) {
+            button.disabled = false;
+            button.classList.remove("is-loading");
+            button.setAttribute("aria-busy", "false");
+        }
+        const message = error.code === 1
+            ? "Vous avez refusé l'accès à la position. La recherche par ville et quartier reste disponible."
+            : "Votre position n'a pas pu être obtenue. Vérifiez les réglages de localisation puis réessayez.";
+        alert(message);
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
+}
+
+function clearNearbyLocation() {
+    nearbyUserLocation = null;
+    sortByDistance = false;
+    const button = document.getElementById("nearbyFilter");
+    if (button) {
+        button.classList.remove("active");
+        button.setAttribute("aria-pressed", "false");
+        button.innerHTML = '<i data-lucide="map-pin"></i> Près de moi';
+    }
+    loadProviders();
+}
+
 function onProviderSortChange() {
     loadProviders();
 }
@@ -744,6 +822,7 @@ async function loadProviders() {
     }
     const count = document.getElementById("providerResultsCount");
     if (count) count.textContent = `${(data || []).length} prestataire${(data || []).length > 1 ? "s" : ""} trouvé${(data || []).length > 1 ? "s" : ""}`;
+    if (data && sortByDistance) data = sortProvidersByDistance(data);
     if (!data || !data.length) {
         list.innerHTML = `<div class="empty-state"><i data-lucide="user-x"></i><p>Aucun prestataire ne correspond à ces critères.</p><button class="btn-secondary" type="button" onclick="resetProviderFilters()">Réinitialiser les filtres</button></div>`;
         if (window.lucide) lucide.createIcons();
@@ -782,6 +861,8 @@ function renderProviderCard(p) {
     const phone = getBurkinaPhoneNumbers(p.phone)[0] || "";
     const photo = p.photo_url ? safeHttpUrl(p.photo_url) : "";
     const location = [p.city, p.district].filter(Boolean).map(escapeHTML).join(" · ");
+    const distanceKm = calculateProviderDistanceKm(p);
+    const distanceLabel = distanceKm == null ? "" : (distanceKm < 1 ? `À ${Math.max(50, Math.round(distanceKm * 1000))} m` : `À ${distanceKm.toFixed(1).replace(".", ",")} km`);
     const description = String(p.description || "").trim();
     const avatar = photo
         ? `<img src="${photo}" alt="Photo de ${escapeHTML(p.name || "prestataire")}" loading="lazy" decoding="async">`
