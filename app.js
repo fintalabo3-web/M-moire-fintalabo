@@ -987,8 +987,8 @@ async function saveProviderProfile() {
     }
 
     if (error) {
-        console.error(error);
-        return toast("Erreur : " + error.message);
+        console.error("Enregistrement du profil prestataire impossible :", error);
+        return toast("Impossible d’enregistrer votre profil. Vérifiez les informations et réessayez.");
     }
 
     editingProviderId = savedId;
