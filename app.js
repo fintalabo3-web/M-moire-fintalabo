@@ -1719,7 +1719,7 @@ async function loadAdminAnnouncements(){
  if(!user?.is_admin)return toast("Réservé au propriétaire");
  const box=getAdminList();if(!box)return;
  const {data,error}=await db.from("announcements").select("*").order("created_at",{ascending:false}).limit(20);
- if(error)return toast("Impossible de charger les annonces : "+error.message);
+ if(error){console.error("Chargement des annonces impossible",error);return toast("Impossible de charger les annonces.");}
  box.innerHTML=announcementComposerHTML()+((data||[]).map(a=>renderAnnouncementCard(a,true)).join("")||'<div class="empty-state"><p>Aucune annonce</p></div>');
 }
 async function createAnnouncement(){
@@ -1744,14 +1744,14 @@ async function createAnnouncement(){
   const {error}=await db.rpc("admin_create_rich_announcement",{new_title:title||null,new_text:text||null,new_media:media,new_link_url:linkUrl||null,new_link_label:linkLabel||null});
   if(error)throw error;
   clearAnnouncementPreview();toast("Annonce publiée");await loadAdminAnnouncements();await loadAnnouncement();
- }catch(error){toast("Erreur : "+(error?.message||"publication impossible"))}
+ }catch(error){console.error("Publication annonce impossible",error);toast("Publication impossible. Vérifiez le contenu et les médias.");}
  finally{const b=document.getElementById("publishAnnouncementButton");if(b){b.disabled=false;b.textContent="Publier l'annonce"}}
 }
 async function deleteAnnouncement(id){
  if(!user?.is_admin||!confirm("Supprimer cette annonce ?"))return;
  const {data:announcement}=await db.from("announcements").select("media").eq("id",id).maybeSingle();
  const {error}=await db.rpc("admin_delete_announcement",{target_announcement_id:id});
- if(error)return toast("Erreur : "+error.message);
+ if(error){console.error("Suppression annonce impossible",error);return toast("Suppression impossible.");}
  const paths=getAnnouncementMedia(announcement||{}).map(item=>item.path).filter(Boolean);
  if(paths.length){const {error:storageError}=await db.storage.from(ANNOUNCEMENT_BUCKET).remove(paths);if(storageError)console.warn("Nettoyage médias impossible :",storageError.message)}
  toast("Annonce supprimée");await loadAdminAnnouncements();await loadAnnouncement();
@@ -2107,7 +2107,7 @@ async function loadSupportMessages() {
 async function markSupportMessageRead(id) {
     if (!user?.is_admin) return;
     const { error } = await db.from("support_messages").update({ status: "read" }).eq("id", id);
-    if (error) return toast("Mise à jour impossible : " + error.message);
+    if (error) { console.error("Traitement du message impossible", error); return toast("Mise à jour impossible."); }
     toast("Message marqué comme traité.");
     await loadSupportMessages();
 }
