@@ -1492,15 +1492,20 @@ async function loadMessages() {
         if (!map.has(conversationKey)) map.set(conversationKey, { otherId, last: m });
     }
     const conversations = [...map.values()];
-    const otherIds = [...new Set(conversations.map(c => c.otherId))];
-    const { data: usersData, error: usersError } = await db.from("users").select("id,name").in("id", otherIds);
-    if (usersError) {
-        console.error("Conversation names loading error", usersError);
-        box.innerHTML = `<div class="empty-state"><p>Impossible de charger les noms des participants.</p></div>`;
-        return;
-    }
-    const nameById = {};
-    (usersData || []).forEach(u => { nameById[u.id] = u.name; });
+    // Les profils utilisateurs sont privés : résoudre les noms via une RPC
+    // qui vérifie que l'appelant participe bien à chaque demande.
+    const nameEntries = await Promise.all(conversations.map(async ({ otherId, last }) => {
+        if (!last.request_id) return [otherId, "Utilisateur"];
+        const { data: participantName, error: nameError } = await db.rpc("get_request_other_participant_name", {
+            target_request_id: last.request_id
+        });
+        if (nameError) {
+            console.error("Conversation participant name loading error", nameError);
+            return [otherId, "Utilisateur"];
+        }
+        return [otherId, participantName || "Utilisateur"];
+    }));
+    const nameById = Object.fromEntries(nameEntries);
 
     box.innerHTML = conversations.map(({ otherId, last }) => {
         const name = nameById[otherId] || "Utilisateur";
