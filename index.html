@@ -354,28 +354,31 @@
                 <h1 id="editProviderTitle">Mon profil prestataire</h1>
             </div>
 
-            <div class="card">
+            <div id="providerProfileGuidance" class="profile-guidance" aria-live="polite"></div>
+            <div class="card provider-edit-card">
+                <p class="provider-edit-intro">Présentez clairement votre activité. Ces informations aideront les clients à vous trouver et à comprendre vos services.</p>
                 <label for="provName">Nom complet</label>
-                <input id="provName" type="text" placeholder="Exemple : Ibrahim Ouédraogo">
+                <input id="provName" type="text" maxlength="100" autocomplete="name" required placeholder="Exemple : Ibrahim Ouédraogo">
 
                 <label for="provCategory">Métier</label>
-                <select id="provCategory" onchange="toggleCustomCategory()">
+                <select id="provCategory" required onchange="toggleCustomCategory(); updateProviderProfileGuidance()">
                     <option value="">Choisir un métier</option>
                 </select>
 
                 <div id="customCategoryBox" style="display:none;">
                     <label for="provCustomCategory">Précisez votre métier</label>
-                    <input id="provCustomCategory" type="text" placeholder="Exemple : Tailleur de pierre">
+                    <input id="provCustomCategory" type="text" maxlength="80" placeholder="Exemple : Tailleur de pierre">
                 </div>
 
                 <label for="provCity">Ville</label>
-                <input id="provCity" type="text" list="cityList" placeholder="Ouagadougou">
+                <input id="provCity" type="text" maxlength="100" list="cityList" autocomplete="address-level2" required placeholder="Ouagadougou">
 
                 <label for="provDistrict">Quartier</label>
-                <input id="provDistrict" type="text" placeholder="Exemple : Tampouy">
+                <input id="provDistrict" type="text" maxlength="100" autocomplete="address-level3" placeholder="Exemple : Tampouy">
 
                 <label for="provDescription">Description</label>
-                <textarea id="provDescription" rows="3" placeholder="Présentez vos services..."></textarea>
+                <textarea id="provDescription" rows="4" maxlength="3000" placeholder="Présentez votre expérience, vos spécialités et les services que vous proposez..."></textarea>
+                <p class="muted provider-field-hint">Conseil : décrivez concrètement ce que vous faites et les zones où vous intervenez.</p>
 
                 <label>Photo de profil</label>
                 <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
@@ -387,7 +390,7 @@
                 </div>
 
                 <label for="provPrice">Tarif de base (FCFA)</label>
-                <input id="provPrice" type="number" min="0" placeholder="Exemple : 5000">
+                <input id="provPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="Exemple : 5000">
 
                 <label for="provPriceUnit">Type de tarif</label>
                 <select id="provPriceUnit">
