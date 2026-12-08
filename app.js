@@ -508,6 +508,8 @@ async function logout() {
     editingProviderId = null;
     myRequestsCache = {};
     lastUnreadCount = 0;
+    requestNotificationSnapshot = null;
+    requestNotificationUserId = null;
     if (window._msgPoll) {
         clearInterval(window._msgPoll);
         window._msgPoll = null;
@@ -2139,8 +2141,114 @@ function showBrowserNotification(title, body) {
     } catch (e) { console.error(e); }
 }
 
+// Notifications de demandes : seuls les identifiants et statuts sont mémorisés localement.
+let requestNotificationSnapshot = null;
+let requestNotificationUserId = null;
+
+function getStoredRequestNotificationSnapshot() {
+    if (!user?.id) return null;
+    try {
+        const raw = localStorage.getItem(`fasoservice_request_notifications_${user.id}`);
+        return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+        console.warn("Request notification snapshot unavailable", error);
+        return null;
+    }
+}
+
+function saveRequestNotificationSnapshot(snapshot) {
+    requestNotificationSnapshot = snapshot;
+    requestNotificationUserId = user?.id || null;
+    try {
+        if (user?.id) {
+            localStorage.setItem(`fasoservice_request_notifications_${user.id}`, JSON.stringify(snapshot));
+        }
+    } catch (error) {
+        console.warn("Request notification snapshot could not be saved", error);
+    }
+}
+
+function notifyRequestEvent(title, message, tag) {
+    // Une seule alerte visible à la fois : toast au premier plan, notification système en arrière-plan.
+    if (document.visibilityState === "visible") toast(message);
+    else showBrowserNotification(title, message, tag);
+}
+
+async function pollRequestNotifications() {
+    if (!user?.id) return;
+    try {
+        let query;
+        if (user.role === "client") {
+            query = db.from("requests").select("id,status,created_at,category,provider_id")
+                .eq("client_id", user.id).order("created_at", { ascending: false }).limit(100);
+        } else if (user.role === "provider") {
+            const { data: provider, error: providerError } = await db.rpc("get_my_provider_private");
+            if (providerError) {
+                console.warn("Request notification provider lookup failed", providerError);
+                return;
+            }
+            if (!provider?.id) return;
+            query = db.from("requests").select("id,status,created_at,category,provider_id")
+                .eq("provider_id", provider.id).order("created_at", { ascending: false }).limit(100);
+        } else {
+            return;
+        }
+
+        const { data, error } = await query;
+        if (error) {
+            console.warn("Request notification polling failed", error);
+            return;
+        }
+
+        const next = Object.fromEntries((data || []).map(r => [r.id, {
+            status: r.status || "",
+            category: r.category || "demande de service",
+            created_at: r.created_at || ""
+        }]));
+        if (requestNotificationUserId !== user.id) {
+            requestNotificationSnapshot = null;
+            requestNotificationUserId = user.id;
+        }
+        const previous = requestNotificationSnapshot || getStoredRequestNotificationSnapshot();
+        // Premier passage : on mémorise l'état courant sans générer de fausses alertes.
+        if (!previous || typeof previous !== "object") {
+            saveRequestNotificationSnapshot(next);
+            return;
+        }
+
+        if (user.role === "provider") {
+            for (const [id, item] of Object.entries(next)) {
+                if (!previous[id]) {
+                    notifyRequestEvent("FasoService · Nouvelle demande",
+                        `Nouvelle demande reçue : ${item.category}.`, `fs-request-new-${id}`);
+                }
+            }
+        } else if (user.role === "client") {
+            const labels = {
+                "acceptée": ["Demande acceptée", "Votre demande a été acceptée."],
+                "terminée": ["Prestation terminée", "Votre demande est marquée comme terminée."],
+                "annulée": ["Demande annulée", "Votre demande a été annulée."],
+                "refusée": ["Demande refusée", "Votre demande a été refusée."]
+            };
+            for (const [id, item] of Object.entries(next)) {
+                const oldStatus = previous[id]?.status;
+                if (oldStatus && oldStatus !== item.status && labels[item.status]) {
+                    const [title, message] = labels[item.status];
+                    notifyRequestEvent(`FasoService · ${title}`, message, `fs-request-status-${id}`);
+                }
+            }
+        }
+        saveRequestNotificationSnapshot(next);
+    } catch (error) {
+        console.warn("Request notification check failed safely", error);
+    }
+}
+
 async function pollUnreadMessages() {
     if (!user) return;
+
+    // Surveille les nouvelles demandes et les changements de statut.
+    await pollRequestNotifications();
 
     // Actualise aussi les listes de demandes visibles : le client voit rapidement
     // les changements de statut et le prestataire ses nouvelles demandes attribuées.
@@ -2688,6 +2796,8 @@ db.auth.onAuthStateChange((event) => {
     editingProviderId = null;
     myRequestsCache = {};
     lastUnreadCount = 0;
+    requestNotificationSnapshot = null;
+    requestNotificationUserId = null;
 
     if (window._msgPoll) {
         clearInterval(window._msgPoll);
