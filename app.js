@@ -510,6 +510,9 @@ async function logout() {
     editingProviderId = null;
     myRequestsCache = {};
     lastUnreadCount = 0;
+    notificationRows = [];
+    notificationRowsUserId = null;
+    lastServerNotificationIds = null;
     updateNotificationBadge();
     if (window._msgPoll) {
         clearInterval(window._msgPoll);
