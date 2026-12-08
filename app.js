@@ -723,6 +723,11 @@ function sortProvidersByDistance(providers) {
 }
 
 function useMyLocationForNearby() {
+    if (!user) {
+        toast("Connectez-vous pour utiliser la recherche par proximité.");
+        showPage("login");
+        return;
+    }
     if (!navigator.geolocation) {
         alert("La géolocalisation n'est pas disponible sur cet appareil. Vous pouvez toujours rechercher par ville ou quartier.");
         return;
@@ -881,7 +886,12 @@ function renderProviderCard(p) {
     const photo = p.photo_url ? safeHttpUrl(p.photo_url) : "";
     const location = [p.city, p.district].filter(Boolean).map(escapeHTML).join(" · ");
     const distanceKm = calculateProviderDistanceKm(p);
-    const distanceLabel = distanceKm == null ? "" : (distanceKm < 1 ? `À ${Math.max(50, Math.round(distanceKm * 1000))} m` : `À ${distanceKm.toFixed(1).replace(".", ",")} km`);
+    const distanceLabel = distanceKm == null ? "" : ({
+        1: "À moins de 2 km",
+        3.5: "Entre 2 et 5 km",
+        7.5: "Entre 5 et 10 km",
+        15: "À plus de 10 km"
+    }[distanceKm] || "Proximité approximative");
     const description = String(p.description || "").trim();
     const avatar = photo
         ? `<img src="${photo}" alt="Photo de ${escapeHTML(p.name || "prestataire")}" loading="lazy" decoding="async">`
