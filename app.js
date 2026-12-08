@@ -1032,7 +1032,12 @@ async function loadServicesManager(providerId) {
         if (box) box.innerHTML = "";
         return;
     }
-    const { data } = await db.from("services").select("*").eq("provider_id", providerId).order("created_at");
+    const { data, error } = await db.from("services").select("*").eq("provider_id", providerId).order("created_at");
+    if (error) {
+        console.error("Chargement des services impossible", error);
+        box.innerHTML = '<div class="card"><p class="muted">Impossible de charger vos services. Réessayez.</p></div>';
+        return;
+    }
     const list = (data || []).map(s => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);">
             <div>
@@ -1075,7 +1080,7 @@ async function addService() {
         new_price: price,
         new_unit: unit
     });
-    if (error) return toast("Erreur : " + error.message);
+    if (error) { console.error("Ajout du service impossible", error); return toast("Impossible d’ajouter ce service. Vérifiez le prix et réessayez."); }
     toast("Service ajouté");
     loadServicesManager(editingProviderId);
 }
@@ -1085,7 +1090,7 @@ async function deleteService(id) {
     const { error } = await db.rpc("delete_provider_service", {
         target_service_id: id
     });
-    if (error) return toast("Erreur : " + error.message);
+    if (error) { console.error("Suppression du service impossible", error); return toast("Impossible de supprimer ce service. Réessayez."); }
     loadServicesManager(editingProviderId);
 }
 
