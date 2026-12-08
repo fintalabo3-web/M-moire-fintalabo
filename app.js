@@ -1485,6 +1485,9 @@ async function cancelClientRequest(requestId) {
     await displayMyRequests();
 }
 
+let receivedRequestsData = [];
+let receivedRequestsFilter = "all";
+
 async function displayReceivedRequests() {
     const box = document.getElementById("receivedRequestsContent");
     if (!box) return;
@@ -1493,56 +1496,105 @@ async function displayReceivedRequests() {
             <button class="btn-primary" style="margin-top:12px;" onclick="showPage('login')">Se connecter</button></div>`;
         return;
     }
-    box.innerHTML = `<div class="empty-state"><p>Chargement...</p></div>`;
+    box.innerHTML = `<div class="empty-state"><p>Chargement de vos demandes...</p></div>`;
     const { data: myProvider, error: providerError } = await db.rpc("get_my_provider_private");
     if (providerError) {
         console.error("Chargement du profil prestataire impossible :", providerError);
-        box.innerHTML = `<div class="empty-state"><p>Impossible de charger votre profil prestataire. Réessayez.</p></div>`;
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger votre profil prestataire.</p><button class="btn-secondary" onclick="displayReceivedRequests()">Réessayer</button></div>`;
         return;
     }
     if (!myProvider) {
-        box.innerHTML = `<div class="empty-state"><p>Complétez votre profil prestataire</p></div>`;
+        box.innerHTML = `<div class="card provider-requests-empty"><i data-lucide="briefcase-business"></i><h3>Votre profil prestataire est nécessaire</h3><p>Créez votre profil pour recevoir et gérer les demandes des clients.</p><button class="btn-primary full" onclick="openEditProvider()">Créer mon profil</button></div>`;
+        if (window.lucide) lucide.createIcons();
         return;
     }
-    // Les demandes ordinaires attribuées au prestataire sont affichées ici.
-    // Les urgences SOS non attribuées restent dans le circuit de modération dédié :
-    // elles ne doivent pas être exposées via cette liste ni recevoir d'action Accepter.
+    // Les SOS non attribués restent dans leur circuit de modération dédié.
     const { data, error } = await db.from("requests")
-        .select("*")
+        .select("id,provider_id,client_id,client_name,client_phone,category,status,description,location,date_wanted,created_at,is_sos")
         .eq("provider_id", myProvider.id)
         .order("created_at", { ascending: false });
     if (error) {
         console.error("Chargement des demandes reçues impossible :", error);
-        box.innerHTML = `<div class="empty-state"><p>Impossible de charger les demandes. Vérifiez votre connexion puis réessayez.</p></div>`;
+        box.innerHTML = `<div class="empty-state"><p>Impossible de charger les demandes. Vérifiez votre connexion puis réessayez.</p><button class="btn-secondary" onclick="displayReceivedRequests()">Réessayer</button></div>`;
         return;
     }
-    if (!data.length) {
-        box.innerHTML = `<div class="empty-state"><i data-lucide="inbox"></i><p>Aucune demande</p></div>`;
-        if (window.lucide) lucide.createIcons();
-        return;
-    }
-    box.innerHTML = data.map(r => renderReceivedRequestCard(r)).join("");
+    receivedRequestsData = data || [];
+    receivedRequestsFilter = "all";
+    renderReceivedRequestsView();
+}
+
+function filterReceivedRequests() {
+    renderReceivedRequestsView();
+}
+
+function setReceivedRequestsFilter(filter) {
+    receivedRequestsFilter = ["all", "envoyée", "acceptée", "terminée"].includes(filter) ? filter : "all";
+    renderReceivedRequestsView();
+}
+
+function renderReceivedRequestsView() {
+    const box = document.getElementById("receivedRequestsContent");
+    if (!box) return;
+    const counts = {
+        all: receivedRequestsData.length,
+        "envoyée": receivedRequestsData.filter(r => r.status === "envoyée").length,
+        "acceptée": receivedRequestsData.filter(r => r.status === "acceptée").length,
+        "terminée": receivedRequestsData.filter(r => r.status === "terminée").length
+    };
+    const query = (document.getElementById("receivedRequestSearch")?.value || "").trim().toLocaleLowerCase("fr");
+    const filtered = receivedRequestsData.filter(r => {
+        const matchesStatus = receivedRequestsFilter === "all" || r.status === receivedRequestsFilter;
+        const haystack = [r.client_name, r.category, r.description, r.location, r.client_phone].join(" ").toLocaleLowerCase("fr");
+        return matchesStatus && (!query || haystack.includes(query));
+    });
+    const tabs = [
+        ["all", "Toutes", counts.all],
+        ["envoyée", "En attente", counts["envoyée"]],
+        ["acceptée", "Acceptées", counts["acceptée"]],
+        ["terminée", "Terminées", counts["terminée"]]
+    ];
+    box.innerHTML = `
+        <section class="provider-requests-summary">
+            <div><span>DEMANDES REÇUES</span><strong>${counts.all}</strong><small>Au total</small></div>
+            <div><span>À TRAITER</span><strong>${counts["envoyée"]}</strong><small>En attente de réponse</small></div>
+            <div><span>EN COURS</span><strong>${counts["acceptée"]}</strong><small>Prestations acceptées</small></div>
+        </section>
+        <div class="provider-requests-tools">
+            <label class="provider-requests-search"><i data-lucide="search"></i><input id="receivedRequestSearch" type="search" placeholder="Rechercher un client, métier, lieu..." value="${escapeHTML(query)}" oninput="filterReceivedRequests()"></label>
+            <div class="provider-request-filters" role="group" aria-label="Filtrer les demandes">
+                ${tabs.map(([key,label,count]) => `<button type="button" class="${receivedRequestsFilter === key ? "active" : ""}" aria-pressed="${receivedRequestsFilter === key}" onclick="setReceivedRequestsFilter('${key}')">${label}<span>${count}</span></button>`).join("")}
+            </div>
+        </div>
+        <div class="provider-requests-results-label">${filtered.length} demande(s) affichée(s)</div>
+        <div class="provider-requests-list">${filtered.length ? filtered.map(renderReceivedRequestCard).join("") : `<div class="provider-requests-no-results"><i data-lucide="inbox"></i><strong>Aucune demande correspondante</strong><p>Essayez un autre filtre ou une autre recherche.</p><button type="button" onclick="document.getElementById('receivedRequestSearch').value='';setReceivedRequestsFilter('all')">Réinitialiser les filtres</button></div>`}</div>
+    `;
+    if (window.lucide) lucide.createIcons();
 }
 
 function renderReceivedRequestCard(r) {
-    const date = r.created_at ? new Date(r.created_at).toLocaleString("fr-FR") : "";
+    const date = r.created_at ? new Date(r.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "";
+    const statusLabels = { "envoyée": "En attente", "acceptée": "Acceptée", "terminée": "Terminée", "annulée": "Annulée", "refusée": "Refusée" };
+    const statusClass = r.status === "envoyée" ? "pending" : r.status === "acceptée" ? "accepted" : r.status === "terminée" ? "completed" : "other";
+    const phones = getBurkinaPhoneNumbers(r.client_phone);
+    const firstPhone = phones[0] || "";
+    const phoneLinks = firstPhone ? `<div class="provider-request-contact"><a href="tel:+${firstPhone}"><i data-lucide="phone"></i> Appeler</a><a href="https://wa.me/${firstPhone}" target="_blank" rel="noopener noreferrer"><i data-lucide="message-circle"></i> WhatsApp</a></div>` : "";
     return `
-        <div class="card">
-            <h3 style="margin-bottom:4px;">${escapeHTML(r.client_name || "Client")}${r.is_sos ? ' <span class="badge-suspended">SOS</span>' : ""}</h3>
-            <p class="muted">${escapeHTML(r.category || "")} · ${escapeHTML(r.status || "")}</p>
-            <p class="muted" style="font-size:0.78rem;">${date}</p>
-            <p style="margin-top:8px;">${escapeHTML(r.description || "")}</p>
-            ${r.location ? `<p class="muted" style="margin-top:4px;">📍 ${escapeHTML(r.location)}</p>` : ""}
-            ${r.client_phone ? `<p class="muted">📞 ${escapeHTML(r.client_phone)}</p>` : ""}
-            ${r.client_id ? `<button class="btn-secondary full" style="margin-top:10px;"
-                onclick="startChatFromRequest('${r.id}','${r.client_id}',decodeURIComponent('${encodeInlineArg(r.client_name || "Client")}'))">Message</button>` : ""}
-            ${r.status === "envoyée" ? `
-                <button class="btn-secondary full" style="margin-top:8px;" onclick="acceptRequest('${r.id}')">Accepter</button>
-            ` : ""}
-            ${r.status === "acceptée" ? `
-                <button class="btn-primary full" style="margin-top:8px;" onclick="markRequestCompleted('${r.id}')">Marquer terminée</button>
-            ` : ""}
-        </div>`;
+        <article class="card provider-request-card">
+            <div class="provider-request-card-top">
+                <div class="provider-request-client-icon"><i data-lucide="user-round"></i></div>
+                <div class="provider-request-client"><strong>${escapeHTML(r.client_name || "Client")}</strong><span>${escapeHTML(r.category || "Demande de service")}</span></div>
+                <span class="provider-request-state ${statusClass}">${escapeHTML(statusLabels[r.status] || r.status || "Inconnu")}</span>
+            </div>
+            <div class="provider-request-meta"><span><i data-lucide="calendar"></i>${escapeHTML(date)}</span>${r.location ? `<span><i data-lucide="map-pin"></i>${escapeHTML(r.location)}</span>` : ""}${r.date_wanted ? `<span><i data-lucide="clock"></i>Souhaitée : ${escapeHTML(r.date_wanted)}</span>` : ""}</div>
+            <p class="provider-request-description">${escapeHTML(r.description || "Aucune description fournie.")}</p>
+            ${r.client_phone ? `<p class="provider-request-phone"><i data-lucide="phone"></i>${escapeHTML(r.client_phone)}</p>` : ""}
+            ${phoneLinks}
+            <div class="provider-request-actions">
+                ${r.client_id ? `<button type="button" class="btn-secondary" onclick="startChatFromRequest('${r.id}','${r.client_id}',decodeURIComponent('${encodeInlineArg(r.client_name || "Client")}'))"><i data-lucide="message-square"></i> Écrire au client</button>` : ""}
+                ${r.status === "envoyée" ? `<button type="button" class="btn-primary" onclick="acceptRequest('${r.id}')"><i data-lucide="check"></i> Accepter la demande</button>` : ""}
+                ${r.status === "acceptée" ? `<button type="button" class="btn-primary" onclick="markRequestCompleted('${r.id}')"><i data-lucide="check-check"></i> Marquer terminée</button>` : ""}
+            </div>
+        </article>`;
 }
 
 async function acceptRequest(requestId) {
