@@ -2135,6 +2135,140 @@ async function requestBrowserNotifications() {
     }
 }
 
+// Centre de notifications synchronisé avec Supabase.
+let notificationRows = [];
+let notificationRowsUserId = null;
+let lastServerNotificationIds = null;
+let notificationLoadInFlight = false;
+
+async function loadServerNotifications({ notifyNew = false } = {}) {
+    if (!user?.id || notificationLoadInFlight) return;
+    const currentUserId = user.id;
+    notificationLoadInFlight = true;
+    try {
+        const { data, error } = await db.from("user_notifications")
+            .select("id,request_id,title,body,type,target_page,is_read,created_at")
+            .eq("user_id", currentUserId)
+            .order("created_at", { ascending: false })
+            .limit(200);
+        if (error) {
+            console.warn("Server notifications could not be loaded", error);
+            return;
+        }
+        if (user?.id !== currentUserId) return;
+        const nextRows = data || [];
+        const nextIds = new Set(nextRows.map(item => item.id));
+        if (notificationRowsUserId !== currentUserId) {
+            notificationRows = [];
+            lastServerNotificationIds = null;
+            notificationRowsUserId = currentUserId;
+        }
+        if (notifyNew && lastServerNotificationIds) {
+            const fresh = nextRows.filter(item => !lastServerNotificationIds.has(item.id));
+            if (fresh.length) {
+                const message = fresh.length === 1 ? fresh[0].title : `${fresh.length} nouvelles notifications`;
+                if (document.visibilityState === "visible") toast(message);
+                else showBrowserNotification("FasoService", message, `fs-notifications-${currentUserId}`);
+            }
+        }
+        notificationRows = nextRows;
+        lastServerNotificationIds = nextIds;
+        updateNotificationBadge();
+        if (document.querySelector(".page.active")?.id === "notifications") renderNotifications();
+    } catch (error) {
+        console.warn("Server notifications check failed", error);
+    } finally {
+        notificationLoadInFlight = false;
+    }
+}
+
+async function syncServerNotifications() {
+    await loadServerNotifications({ notifyNew: true });
+}
+
+function updateNotificationBadge() {
+    const count = notificationRowsUserId === user?.id
+        ? notificationRows.filter(item => !item.is_read).length
+        : 0;
+    const badge = document.getElementById("notificationBadge");
+    if (badge) {
+        badge.textContent = count > 99 ? "99+" : String(count);
+        badge.hidden = count === 0;
+    }
+    const button = document.getElementById("notificationsHeaderButton");
+    if (button) button.setAttribute("aria-label", count ? `Notifications, ${count} non lue(s)` : "Notifications");
+}
+
+async function markNotificationRead(notificationId) {
+    if (!user?.id) return;
+    const { error } = await db.from("user_notifications")
+        .update({ is_read: true })
+        .eq("id", notificationId)
+        .eq("user_id", user.id);
+    if (error) {
+        console.warn("Notification could not be marked read", error);
+        return toast("Impossible de mettre à jour cette notification.");
+    }
+    await loadServerNotifications();
+}
+
+async function markAllNotificationsRead() {
+    if (!user?.id) return;
+    const { error } = await db.from("user_notifications")
+        .update({ is_read: true })
+        .eq("user_id", user.id)
+        .eq("is_read", false);
+    if (error) {
+        console.warn("Notifications could not be marked read", error);
+        return toast("Impossible de mettre à jour les notifications.");
+    }
+    await loadServerNotifications();
+    toast("Toutes les notifications sont marquées comme lues.");
+}
+
+async function openFasoNotification(notificationId) {
+    const item = notificationRows.find(entry => entry.id === notificationId);
+    if (!item) return;
+    if (!item.is_read) await markNotificationRead(notificationId);
+    const destination = item.target_page || "notifications";
+    if (destination === "receivedRequests" && user?.role !== "provider") return showPage("notifications");
+    if (destination === "myRequests" && user?.role !== "client") return showPage("notifications");
+    showPage(destination);
+}
+
+function renderNotifications() {
+    const box = document.getElementById("notificationsContent");
+    if (!box) return;
+    const items = notificationRowsUserId === user?.id ? notificationRows : [];
+    const unread = items.filter(item => !item.is_read).length;
+    const iconByType = { message: "message-circle", request: "clipboard-list", status: "check-circle", info: "bell" };
+    const header = `<div class="notifications-summary">
+        <div><strong>${items.length} notification${items.length > 1 ? "s" : ""}</strong><span>${unread ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est à jour"}</span></div>
+        ${unread ? `<button class="btn-secondary" onclick="markAllNotificationsRead()">Tout marquer comme lu</button>` : ""}
+    </div>`;
+    if (!items.length) {
+        box.innerHTML = header + `<div class="notifications-empty"><span><i data-lucide="bell-ring"></i></span><h3>Aucune notification pour le moment</h3><p>Vos nouveaux messages et les mises à jour de vos demandes apparaîtront ici.</p></div>`;
+    } else {
+        box.innerHTML = header + `<div class="notifications-list">` + items.map(item => {
+            const date = new Date(item.created_at);
+            const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+            const icon = iconByType[item.type] || "bell";
+            const safeId = escapeHTML(item.id);
+            return `<article class="notification-item ${item.is_read ? "is-read" : "is-unread"}">
+                <span class="notification-icon"><i data-lucide="${icon}"></i></span>
+                <button class="notification-main" onclick="openFasoNotification('${safeId}')">
+                    <span class="notification-title">${escapeHTML(item.title)}</span>
+                    <span class="notification-body">${escapeHTML(item.body)}</span>
+                    <time>${escapeHTML(dateLabel)}</time>
+                </button>
+                ${item.is_read ? `<span class="notification-read-label">Lue</span>` : `<button class="notification-mark-read" aria-label="Marquer comme lue" title="Marquer comme lue" onclick="markNotificationRead('${safeId}')"><i data-lucide="check"></i></button>`}
+            </article>`;
+        }).join("") + `</div>`;
+    }
+    if (window.lucide) lucide.createIcons();
+    updateNotificationBadge();
+}
+
 function showBrowserNotification(title, body, tag = "fasoservice-alert") {
     if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState === "visible") return;
     try {
@@ -2695,6 +2829,9 @@ db.auth.onAuthStateChange((event) => {
     editingProviderId = null;
     myRequestsCache = {};
     lastUnreadCount = 0;
+    notificationRows = [];
+    notificationRowsUserId = null;
+    lastServerNotificationIds = null;
 
     if (window._msgPoll) {
         clearInterval(window._msgPoll);
