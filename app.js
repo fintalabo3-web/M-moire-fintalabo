@@ -307,13 +307,15 @@ async function searchProvidersFromHome() {
     // Search each field separately so user input never becomes part of
     // a raw PostgREST .or() filter expression.
     const pattern = `%${term}%`;
-    const [nameRes, categoryRes, cityRes] = await Promise.all([
-        db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").ilike("name", pattern),
-        db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").ilike("category", pattern),
-        db.from("providers").select("id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json").ilike("city", pattern)
+    const providerFields = "id,name,slug,category,description,city,district,phone,photo_url,available,verified,rating,completed_requests,price,price_unit,catalog_style,cover_photo_url,theme_color,latitude,longitude,availability_json";
+    const [nameRes, categoryRes, cityRes, districtRes] = await Promise.all([
+        db.from("providers").select(providerFields).ilike("name", pattern),
+        db.from("providers").select(providerFields).ilike("category", pattern),
+        db.from("providers").select(providerFields).ilike("city", pattern),
+        db.from("providers").select(providerFields).ilike("district", pattern)
     ]);
 
-    const firstError = nameRes.error || categoryRes.error || cityRes.error;
+    const firstError = nameRes.error || categoryRes.error || cityRes.error || districtRes.error;
     if (firstError) {
         console.error(firstError);
         list.innerHTML = `<div class="empty-state"><p>Erreur de chargement</p></div>`;
@@ -321,7 +323,7 @@ async function searchProvidersFromHome() {
     }
 
     const providersById = new Map();
-    [...(nameRes.data || []), ...(categoryRes.data || []), ...(cityRes.data || [])]
+    [...(nameRes.data || []), ...(categoryRes.data || []), ...(cityRes.data || []), ...(districtRes.data || [])]
         .forEach(provider => providersById.set(provider.id, provider));
     const data = [...providersById.values()]
         .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
@@ -640,6 +642,9 @@ async function openPublicProfile(providerId) {
         db.from("reviews").select("rating,comment,created_at").eq("provider_id", p.id).order("created_at", { ascending: false }).limit(5)
     ]);
 
+    if (servicesRes.error) console.error("Chargement des services impossible", servicesRes.error);
+    if (galleryRes.error) console.error("Chargement de la galerie impossible", galleryRes.error);
+    if (reviewsRes.error) console.error("Chargement des avis impossible", reviewsRes.error);
     const services = servicesRes.data || [];
     const gallery = galleryRes.data || [];
     const reviews = reviewsRes.data || [];
@@ -1061,7 +1066,9 @@ async function addService() {
     const name = document.getElementById("svcName")?.value.trim();
     const price = Number(document.getElementById("svcPrice")?.value);
     const unit = document.getElementById("svcUnit")?.value || "forfait";
-    if (!name || !price) return toast("Nom et prix requis");
+    if (!name || name.length < 2 || name.length > 100) return toast("Le nom du service doit contenir entre 2 et 100 caractères.");
+    if (!Number.isSafeInteger(price) || price <= 0) return toast("Le prix doit être un nombre entier positif en FCFA.");
+    if (!["forfait", "heure", "jour", "prestation"].includes(unit)) return toast("Unité de service invalide.");
     const { error } = await db.rpc("add_provider_service", {
         new_provider_id: editingProviderId,
         new_name: name,
