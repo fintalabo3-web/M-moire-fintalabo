@@ -54,6 +54,20 @@ function phoneToEmail(phone) {
     return normalizePhone(phone) + "@fasoservice.local";
 }
 
+function getBurkinaPhoneNumbers(rawPhone) {
+    const candidates = String(rawPhone || "").split(/[;,/|\n]+|\s{2,}/);
+    const numbers = [];
+    for (const candidate of candidates) {
+        let digits = normalizePhone(candidate);
+        if (digits.startsWith("00226") && digits.length === 13) digits = digits.slice(2);
+        if (digits.startsWith("226") && digits.length === 11) digits = digits.slice(3);
+        if (digits.length === 8 && !numbers.includes("226" + digits)) {
+            numbers.push("226" + digits);
+        }
+    }
+    return numbers;
+}
+
 function encodeInlineArg(value) {
     return encodeURIComponent(String(value ?? "")).replace(/'/g, "%27");
 }
@@ -655,7 +669,7 @@ async function loadProviders() {
 function renderProviderCard(p) {
     const initial = (p.name || "?").charAt(0).toUpperCase();
     const rating = p.rating != null ? Number(p.rating).toFixed(1) : "—";
-    const priceText = p.price
+    const priceText = p.price != null
         ? `${Number(p.price).toLocaleString("fr-FR")} FCFA / ${escapeHTML(p.price_unit || "forfait")}`
         : "Prix non renseigné";
     const isTop = p.rating && Number(p.rating) >= 4.5;
@@ -779,10 +793,11 @@ async function openPublicProfile(providerId) {
             ${p.available
                 ? `<button class="btn-primary full" onclick="startRequest('${p.id}')">Demander un service</button>`
                 : `<button class="btn-primary full" disabled aria-disabled="true">Prestataire indisponible</button>`}
-            ${phoneDigits ? `
-                <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="tel:+${phoneDigits}">Appeler</a>
-                <a class="btn-secondary full" style="text-align:center;text-decoration:none;" href="https://wa.me/${phoneDigits}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-            ` : '<p class="muted" style="text-align:center;">Coordonnées téléphoniques non disponibles</p>'}
+            ${phoneNumbers.length ? phoneNumbers.map((phone, index) => `
+                <div style="display:flex;gap:8px;">
+                    <a class="btn-secondary" style="flex:1;text-align:center;text-decoration:none;" href="tel:+${phone}">${phoneNumbers.length > 1 ? `Appeler ${index + 1}` : "Appeler"}</a>
+                    <a class="btn-secondary" style="flex:1;text-align:center;text-decoration:none;" href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer">${phoneNumbers.length > 1 ? `WhatsApp ${index + 1}` : "WhatsApp"}</a>
+                </div>`).join("") : '<p class="muted" style="text-align:center;">Coordonnées téléphoniques non disponibles ou à vérifier</p>'}
         </div>`;
     if (window.lucide) lucide.createIcons();
 }
