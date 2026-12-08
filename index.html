@@ -202,21 +202,24 @@
                 </button>
                 <h1>Connexion</h1>
             </div>
-            <div class="card">
+            <form class="card auth-card" onsubmit="event.preventDefault(); login();" novalidate>
+                <div class="auth-intro"><span class="auth-icon"><i data-lucide="lock-keyhole"></i></span><p>Retrouvez vos demandes, vos messages et votre espace personnel.</p></div>
                 <label for="loginPhone">Numéro de téléphone</label>
-                <input id="loginPhone" type="tel" placeholder="70 00 00 00" autocomplete="tel">
+                <input id="loginPhone" type="tel" inputmode="tel" placeholder="Ex. : 70 00 00 00" autocomplete="tel" aria-describedby="loginPhoneHint" required>
+                <small class="auth-field-hint" id="loginPhoneHint">Utilisez le même numéro que lors de votre inscription.</small>
 
                 <label for="loginPassword">Mot de passe</label>
                 <div class="password-field">
-                    <input id="loginPassword" type="password" placeholder="••••••••" autocomplete="current-password">
-                    <button type="button" class="password-toggle" onclick="togglePassword('loginPassword', this)">
+                    <input id="loginPassword" type="password" placeholder="Votre mot de passe" autocomplete="current-password" required>
+                    <button type="button" class="password-toggle" onclick="togglePassword('loginPassword', this)" aria-label="Afficher ou masquer le mot de passe">
                         <i data-lucide="eye"></i>
                     </button>
                 </div>
 
-                <button class="btn-primary full" onclick="login()">Se connecter</button>
-                <button class="link-btn" onclick="showPage('registerChoice')">Créer un compte</button>
-            </div>
+                <button class="btn-primary full auth-submit" type="submit"><i data-lucide="log-in"></i> Se connecter</button>
+                <p class="auth-switch-copy">Vous n’avez pas encore de compte ?</p>
+                <button class="link-btn" type="button" onclick="showPage('registerChoice')">Créer un compte gratuitement</button>
+            </form>
         </section>
 
         <!-- CHOIX COMPTE -->
@@ -256,30 +259,35 @@
                 </button>
                 <h1 id="registerTitle">Créer un compte</h1>
             </div>
-            <div class="card">
+            <form class="card auth-card" onsubmit="event.preventDefault(); register();" novalidate>
+                <div class="auth-intro"><span class="auth-icon"><i data-lucide="user-round-plus"></i></span><p>Quelques informations suffisent pour rejoindre FasoService. L’inscription est gratuite.</p></div>
                 <label for="registerName">Nom complet</label>
-                <input id="registerName" type="text" placeholder="Exemple : Awa Ouédraogo">
+                <input id="registerName" type="text" placeholder="Ex. : Awa Ouédraogo" autocomplete="name" maxlength="100" required>
 
                 <label for="registerPhone">Téléphone</label>
-                <input id="registerPhone" type="tel" placeholder="70 00 00 00">
+                <input id="registerPhone" type="tel" inputmode="tel" placeholder="Ex. : 70 00 00 00" autocomplete="tel" aria-describedby="registerPhoneHint" required>
+                <small class="auth-field-hint" id="registerPhoneHint">Votre numéro servira à vous connecter. Vous pouvez saisir l’indicatif du pays.</small>
 
                 <label for="registerCity">Ville</label>
-                <input id="registerCity" type="text" list="cityList" placeholder="Ouagadougou">
+                <input id="registerCity" type="text" list="cityList" placeholder="Ex. : Ouagadougou" autocomplete="address-level2" maxlength="100" required>
 
                 <label for="registerPassword">Mot de passe</label>
                 <div class="password-field">
-                    <input id="registerPassword" type="password" placeholder="••••••••">
-                    <button type="button" class="password-toggle" onclick="togglePassword('registerPassword', this)">
+                    <input id="registerPassword" type="password" placeholder="6 caractères minimum" autocomplete="new-password" minlength="6" aria-describedby="registerPasswordHint" required>
+                    <button type="button" class="password-toggle" onclick="togglePassword('registerPassword', this)" aria-label="Afficher ou masquer le mot de passe">
                         <i data-lucide="eye"></i>
                     </button>
                 </div>
+                <small class="auth-field-hint" id="registerPasswordHint">Choisissez un mot de passe personnel d’au moins 6 caractères.</small>
 
-                <label for="registerReferral">Code de parrainage (facultatif)</label>
-                <input id="registerReferral" type="text" placeholder="Exemple : AWA4821">
+                <label for="registerReferral">Code de parrainage <span class="auth-optional">(facultatif)</span></label>
+                <input id="registerReferral" type="text" placeholder="Ex. : AWA4821" autocomplete="off" maxlength="30">
 
                 <input type="hidden" id="registerRole" value="client">
-                <button class="btn-primary full" onclick="register()">Créer mon compte</button>
-            </div>
+                <button class="btn-primary full auth-submit" type="submit"><i data-lucide="user-plus"></i> Créer mon compte gratuitement</button>
+                <p class="auth-switch-copy">Vous avez déjà un compte ?</p>
+                <button class="link-btn" type="button" onclick="showPage('login')">Se connecter</button>
+            </form>
         </section>
 
         <!-- DEMANDE -->
