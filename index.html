@@ -123,10 +123,14 @@
                 </button>
                 <h1 id="conversationTitle">Conversation</h1>
             </div>
-            <div id="conversationMessages" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;"></div>
-            <div class="card">
-                <textarea id="messageInput" rows="2" maxlength="5000" placeholder="Écrire un message..."></textarea>
-                <button class="btn-primary full" style="margin-top:10px;" onclick="sendMessage()">Envoyer</button>
+            <div class="conversation-context" id="conversationContext">Échange privé</div>
+            <div class="conversation-shell">
+                <div id="conversationMessages" class="conversation-messages" aria-live="polite" aria-relevant="additions text"></div>
+                <div class="conversation-composer">
+                    <textarea id="messageInput" rows="2" maxlength="5000" placeholder="Écrire un message..." aria-label="Votre message"></textarea>
+                    <button id="sendMessageButton" class="btn-primary" onclick="sendMessage()" aria-label="Envoyer le message"><i data-lucide="send"></i><span>Envoyer</span></button>
+                </div>
+                <p class="conversation-hint">Ne partagez jamais vos mots de passe ou codes de paiement.</p>
             </div>
         </section>
 
