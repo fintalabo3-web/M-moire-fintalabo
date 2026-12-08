@@ -377,6 +377,12 @@
                     <option value="devis">Sur devis</option>
                 </select>
 
+                <div class="card" style="margin-top:14px;">
+                    <h3 style="margin-bottom:6px;">Mes horaires habituels</h3>
+                    <p class="muted" style="font-size:0.82rem;margin-bottom:8px;">Cochez les jours travaillés et indiquez vos heures. Ces horaires sont indicatifs ; le bouton « Je suis disponible » reste votre statut actuel.</p>
+                    <div id="availabilityScheduleEditor"></div>
+                    <button type="button" class="btn-secondary full" style="margin-top:10px;" onclick="saveAvailabilitySchedule()">Enregistrer mes horaires</button>
+                </div>
                 <label class="switch-row" style="margin-top:14px;">
                     <input type="checkbox" id="provAvailable" checked>
                     <span>Je suis disponible</span>
